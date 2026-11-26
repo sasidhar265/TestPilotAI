@@ -1673,7 +1673,7 @@
                 <span class="section-kicker">Workspace overview</span>
                 <h2 id="usage-title">Application usage</h2>
                 <p>
-                  Track test generation, AI consumption and estimated spend across your workspace.
+                  Understand AI consumption, billing coverage and the value of your test output.
                 </p>
               </div>
               <div class="usage-actions">
@@ -1690,6 +1690,111 @@
             <p id="usage-status" role="status">Loading application usage…</p>
             <div id="usage-content" hidden>
               <div class="usage-cards" id="usage-cards"></div>
+              <article class="usage-detail usage-insights">
+                <h3>How complete is your AI spend?</h3>
+                <p id="usage-coverage"></p>
+                <p>
+                  Usage is grouped by provider and model across this workspace. Individual API keys,
+                  credential owners and activity in other applications are not identified here. An
+                  unpriced call does not mean a free call.
+                </p>
+                <button type="button" class="secondary" id="export-usage">
+                  Download model usage CSV
+                </button>
+              </article>
+              <div class="usage-detail-grid">
+                <article class="usage-detail">
+                  <h3>Credentials &amp; provider billing</h3>
+                  <p>
+                    Token counts describe activity; your provider account determines charges and
+                    allowances. Use the model selector’s access check for connection status and
+                    available quota details.
+                  </p>
+                  <ul class="usage-billing-links">
+                    <li>
+                      <a
+                        href="https://platform.openai.com/usage"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        >OpenAI API usage ↗</a
+                      >
+                      — reconcile API spend with your account.
+                    </li>
+                    <li>
+                      <a
+                        href="https://chatgpt.com/codex/settings/usage"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        >Codex usage ↗</a
+                      >
+                      — check subscription allowances separately from API billing.
+                    </li>
+                    <li>
+                      <a
+                        href="https://github.com/settings/billing"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        >GitHub billing ↗</a
+                      >
+                      — review Copilot allowances and billed usage.
+                    </li>
+                    <li>
+                      <a
+                        href="https://aistudio.google.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        >Google AI Studio ↗</a
+                      >
+                      — review Gemini usage in your account.
+                    </li>
+                  </ul>
+                  <p>
+                    Remaining credits and account balances are not collected by this dashboard.
+                    Organization billing may require an administrator.
+                  </p>
+                </article>
+                <article class="usage-detail">
+                  <h3>Estimate value for your team</h3>
+                  <p>
+                    Enter figures for the selected period. Use accepted, unique cases rather than
+                    revisions. This is a planning estimate, not measured productivity or an invoice.
+                  </p>
+                  <div class="usage-value-inputs">
+                    <label
+                      >Accepted cases
+                      <input id="usage-accepted" type="number" min="0" step="1" placeholder="0"
+                    /></label>
+                    <label
+                      >Manual minutes per case
+                      <input id="usage-minutes" type="number" min="0" step="any" placeholder="0"
+                    /></label>
+                    <label
+                      >AI preparation &amp; review hours
+                      <input id="usage-review" type="number" min="0" step="any" placeholder="0"
+                    /></label>
+                    <label
+                      >Team hourly cost (USD)
+                      <input id="usage-hourly" type="number" min="0" step="any" placeholder="0"
+                    /></label>
+                    <label
+                      >Allocated AI spend (USD)
+                      <input
+                        id="usage-spend"
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="Include subscriptions and API costs"
+                    /></label>
+                  </div>
+                  <p id="usage-value-result" role="status">
+                    Enter all five figures to estimate net value.
+                  </p>
+                  <p>
+                    Net value = manual effort cost − AI preparation/review cost − allocated AI
+                    spend. Inputs stay in this page and reset when the reporting period changes.
+                  </p>
+                </article>
+              </div>
               <div class="usage-detail-grid">
                 <article class="usage-detail">
                   <h3>Test generation activity</h3>
@@ -1740,15 +1845,16 @@
                   negotiated rates. Unpriced or unreported usage is excluded from the subtotal.
                 </p>
                 <p>
-                  OpenAI GPT-5.4 standard rates per million tokens: $2.50 input, $0.25 cached input,
-                  $15.00 output. Above 272,000 input tokens, input rates double and output rates
-                  increase by 50%. Custom endpoints and non-standard service tiers are not priced.
+                  Automatic pricing currently covers only the configured GPT-5.4 API rate table.
+                  GPT-6-ASTRA, Claude Haiku 4.5, Codex subscriptions and Copilot credits have no
+                  automatic USD conversion here. Confirm rates with your provider before using an
+                  estimate. Custom endpoints and non-standard service tiers are not priced.
                 </p>
                 <a
                   href="https://developers.openai.com/api/docs/models/gpt-5.4"
                   target="_blank"
                   rel="noopener noreferrer"
-                  >Pricing source · verified 19 September 2026 ↗</a
+                  >Stored pricing reference · 19 September 2026 ↗</a
                 >
               </details>
             </div>
@@ -2161,7 +2267,7 @@
     <script src="/static/scripts/operation-progress.js?v=20261013-indeterminate" defer></script>
     <script src="/static/scripts/guest.js?v=20260927-privacy" defer></script>
     <script src="/static/scripts/workspace-pages.js?v=20261112-automation-pack-handoff" defer></script>
-    <script src="/static/scripts/navigation.js?v=20261110-requirements-home" defer></script>
+    <script src="/static/scripts/navigation.js?v=20261115-system-knowledge" defer></script>
     <script src="/static/scripts/theme.js?v=20261110-floating-toggle" defer></script>
     <script src="/static/scripts/auth.js?v=20261110-preview" defer></script>
     <script src="/static/scripts/index.js?v=20261112-automation-pack-handoff" defer></script>

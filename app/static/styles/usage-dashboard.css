@@ -223,3 +223,42 @@
     min-width: 0;
   }
 }
+
+.usage-insights {
+  margin-top: 20px;
+}
+.usage-billing-links {
+  padding-left: 18px;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  color: var(--muted);
+}
+.usage-billing-links a {
+  color: var(--primary);
+}
+.usage-value-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.usage-value-inputs label {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.usage-value-inputs input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+  box-sizing: border-box;
+}
+#usage-coverage,
+#usage-value-result {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .usage-value-inputs {
+    grid-template-columns: 1fr;
+  }
+}

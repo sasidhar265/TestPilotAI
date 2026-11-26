@@ -146,3 +146,68 @@ domainSnapshot.finance_domain.mappings[0].requirement_version = 1;
 domainSnapshot.finance_domain.rules[0].status = "draft";
 assert(!build(domainSnapshot).links.some((edge) => edge.relation === "explicit coverage"));
 console.log("Domain graph uses explicit approved rules and pinned requirement versions.");
+
+const systemGraph = build({
+  system_knowledge: {
+    contributors: {
+      profile: "finance",
+      agents: [
+        {
+          id: "policy",
+          published: {
+            revision: 1,
+            definition: {
+              name: "Quotation policy",
+              profile: "finance",
+              stages: ["stories"],
+              knowledge: "Published content",
+              source_reference: "Owner guide",
+            },
+          },
+          latest: {
+            revision: 2,
+            definition: {
+              name: "Quotation policy draft",
+              profile: "finance",
+              stages: ["stories"],
+              knowledge: "Draft content",
+            },
+          },
+        },
+      ],
+    },
+    memory: {
+      enabled: false,
+      domain_library: [{ id: "brd", title: "Approved BRD", content: "Source text" }],
+      suites: [{ memory_key: "saved", feature: "Quotation suite" }],
+      approved_outputs: [{ artifact_id: "approved", title: "Approved stories" }],
+    },
+    rules: { business_rules: [{ id: "BR-1", description: "Explicit workspace rule" }] },
+    standards: { automation: "Use approved payloads", metadata: { ignored: true } },
+  },
+});
+assert(systemGraph.nodes.some((node) => node.kind === "workspace"));
+assert.equal(systemGraph.nodes.filter((node) => node.kind === "reference").length, 3);
+assert.equal(systemGraph.nodes.filter((node) => node.kind === "standard").length, 1);
+assert.equal(systemGraph.nodes.filter((node) => node.kind === "memory").length, 2);
+assert(
+  systemGraph.nodes.some(
+    (node) =>
+      node.fields.knowledge === "Draft content" && node.fields.status.includes("not active"),
+  ),
+);
+assert(systemGraph.links.some((edge) => edge.relation === "proposed for stage"));
+assert(systemGraph.links.some((edge) => edge.relation === "configured for stage"));
+assert(!systemGraph.links.some((edge) => edge.relation.includes("coverage")));
+assert.equal(new Set(systemGraph.nodes.map((node) => node.id)).size, systemGraph.nodes.length);
+assert(
+  systemGraph.links.every(
+    (edge) =>
+      systemGraph.nodes.some((node) => node.id === edge.source) &&
+      systemGraph.nodes.some((node) => node.id === edge.target),
+  ),
+);
+assert.equal(build({ system_knowledge: { contributors: null, memory: null } }).nodes.length, 0);
+console.log(
+  "System knowledge preserves revisions, source content and saved summaries without inventing coverage.",
+);

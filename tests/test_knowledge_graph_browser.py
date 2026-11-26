@@ -58,6 +58,8 @@ def test_graph_sources_selection_search_zoom_and_mobile_layout(empty):
             request.fulfill(body=file.read_bytes(), content_type=mimetypes.guess_type(file)[0])
         elif path == "/api/stlc":
             request.fulfill(json={} if empty else snapshot)
+        elif path in ["/api/workspace/standards", "/api/workspace/rules", "/api/knowledge-agents"]:
+            request.fulfill(json={})
         elif path == "/api/workspace/knowledge":
             request.fulfill(
                 json={
@@ -176,5 +178,74 @@ def test_graph_sources_selection_search_zoom_and_mobile_layout(empty):
         pw.expect(page.locator(".graph-node.is-selected")).to_have_count(1)
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert not errors, errors
+        browser.close()
+
+
+@pytest.mark.skipif(os.getenv("RUN_BROWSER_TESTS") != "1", reason="Opt-in browser check")
+def test_system_knowledge_without_lifecycle_and_with_partial_source_failure():
+    pw = pytest.importorskip("playwright.sync_api")
+    static = Path(__file__).parents[1] / "app/static"
+    errors = []
+
+    def route(request):
+        path = urlparse(request.request.url).path
+        if path == "/knowledge" or path.startswith("/static/"):
+            file = static / (
+                "knowledge.html" if path == "/knowledge" else path.removeprefix("/static/")
+            )
+            request.fulfill(body=file.read_bytes(), content_type=mimetypes.guess_type(file)[0])
+        elif path == "/api/stlc":
+            request.fulfill(status=503, json={})
+        elif path == "/api/knowledge-agents":
+            request.fulfill(
+                json={
+                    "profile": "finance",
+                    "agents": [
+                        {
+                            "id": "policy",
+                            "published": {
+                                "revision": 1,
+                                "definition": {
+                                    "name": "Quotation policy",
+                                    "profile": "finance",
+                                    "knowledge": "<img src=x onerror=alert(1)>",
+                                    "source_reference": "Owner guide",
+                                    "stages": ["stories"],
+                                },
+                            },
+                            "latest": None,
+                        }
+                    ],
+                }
+            )
+        elif path == "/api/workspace/standards":
+            request.fulfill(json={"automation": "Use approved payloads"})
+        else:
+            request.fulfill(json={})
+
+    with pw.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": 1440, "height": 1000})
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route("**/*", route)
+        page.goto("http://graph.test/knowledge?view=overview")
+        pw.expect(
+            page.locator('.knowledge-tool-card[href="/knowledge?view=graph"]')
+        ).to_be_visible()
+        page.locator("#open-knowledge-graph").click()
+        pw.expect(page.locator(".graph-node")).to_have_count(5)
+        pw.expect(page.locator("#graph-source")).to_have_value("live")
+        pw.expect(page.locator("#graph-live-state")).to_contain_text("Incomplete: lifecycle")
+        page.locator(".graph-node[aria-label^='Reference']").click()
+        pw.expect(page.locator("#graph-detail-fields")).to_contain_text("Owner guide")
+        pw.expect(page.locator("#graph-detail-fields")).to_contain_text("<img src=x")
+        assert page.locator("#graph-detail-fields img").count() == 0
+        pw.expect(page.locator("#graph-detail-links")).to_contain_text("configured for stage")
+        page.select_option("#graph-kind", "standard")
+        pw.expect(page.locator(".graph-node")).to_have_count(2)
+        page.select_option("#graph-kind", "")
+        page.click("#tree-tab")
+        pw.expect(page.locator(".graph-node")).to_have_count(5)
         assert not errors, errors
         browser.close()

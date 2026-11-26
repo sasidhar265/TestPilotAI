@@ -1297,3 +1297,37 @@ knowledge or adding an arbitrary directory. Skill/guardrail edits invalidate gen
 while existing feedback identity stays separate. These are prompt instructions backed by the
 application's existing validators and authorization checks, not a new policy interpreter or
 an autonomous execution service. See `.github/agents/README.md` for ownership and conventions.
+
+
+### Understanding AI usage and value
+
+Open **Application usage** (`/usage`) for shared workspace token totals by provider/model,
+token and pricing coverage, and a CSV export of the selected period. Missing usage or prices
+remain unavailable; unpriced calls are excluded from cost subtotals. This view does not
+attribute calls to individual API keys or credential owners, or include activity outside this
+application. Provider billing links and the model selector's existing access check help users
+reconcile account allowances; the dashboard does not fetch credit balances.
+
+The value calculator uses client-entered accepted unique cases, manual minutes per case,
+AI preparation/review hours, hourly USD cost and allocated AI spend for the selected period.
+It reports estimated hours saved, net value and cost per accepted case. Inputs remain in the
+page and reset on period changes. Include relevant subscription costs and unpriced API calls
+in allocated spend. These are explicit planning assumptions, not measured savings or billed
+charges; generated case counts include revisions and do not establish accepted output.
+
+
+### System knowledge graph
+
+Open **Knowledge → Knowledge graph** (`/knowledge?view=graph`). The live graph combines
+accessible profile reference documents, published and latest unpublished contributor revisions,
+workspace business rules, automation/feature standards and saved output summaries with the
+existing finance catalogue and versioned lifecycle evidence. Select a node to inspect source
+content, revision, publication state and its direct relationships. Search, type and project
+filters, tree layout, zoom and Markdown/Mermaid export remain available.
+
+Contributor-to-stage relationships describe configuration, not observed model attribution.
+Drafts are marked inactive. Shared workspace references remain visible when a lifecycle project
+is selected; evidence edges still require explicit mappings. Saved summaries do not imply a new
+execution. Six source endpoints refresh independently every 30 seconds; unavailable sources
+are named in the update status and omitted until a successful refresh. The graph uses existing
+access controls and introduces no external graph service or billable AI calls.

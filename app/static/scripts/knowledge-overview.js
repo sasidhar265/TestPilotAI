@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const groups = window.workspaceKnowledgeSections;
   const icons = ["◇", "◈", "✦"];
-  const itemIcons = ["⌕", "◈", "▤", "⌘", "◇", "◷", "✦", "▧", "✓"];
+  const itemIcons = ["⌕", "◇", "◈", "▤", "⌘", "◇", "◷", "✦", "▧", "✓"];
   let selected = "all";
   const node = (tag, text, className) => {
     const element = document.createElement(tag);

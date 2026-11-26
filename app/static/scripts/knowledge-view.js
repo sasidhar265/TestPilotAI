@@ -8,7 +8,7 @@
     graph: [
       "Knowledge graph",
       "Knowledge",
-      "Explore connected requirements, tests, results and domain references.",
+      "Explore available system knowledge, source revisions, workflow stages and lifecycle evidence.",
     ],
     domain: [
       "Project knowledge & rules",

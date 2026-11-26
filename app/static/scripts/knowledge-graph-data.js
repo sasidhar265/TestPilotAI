@@ -1,4 +1,4 @@
-/* Build relationships only from explicit, versioned lifecycle records. */
+/* Build relationships from explicit source metadata and versioned lifecycle records. */
 (() => {
   const types = [
     "project",
@@ -13,6 +13,12 @@
     "product",
     "journey",
     "rule",
+    "workspace",
+    "profile",
+    "stage",
+    "reference",
+    "standard",
+    "memory",
   ];
   const id = (kind, ...parts) =>
     `${kind}:${parts.map((part) => encodeURIComponent(part)).join("/")}`;
@@ -221,6 +227,122 @@
           });
         });
     }
+    // Workspace knowledge is shared reference context, independent of lifecycle projects.
+    const knowledge = snapshot.system_knowledge;
+    if (knowledge) {
+      const contributors = knowledge.contributors || {};
+      const memory = knowledge.memory || {};
+      const standards = Object.entries(knowledge.standards || {}).filter(
+        ([, content]) => typeof content === "string" && content.trim(),
+      );
+      const rules = knowledge.rules?.business_rules || [];
+      const agents = contributors.agents || [];
+      const library = memory.domain_library || [];
+      const saved = [...(memory.suites || []), ...(memory.approved_outputs || [])];
+      if (agents.length || library.length || saved.length || standards.length || rules.length) {
+        const root = add("workspace", ["knowledge"], "System knowledge", {
+          status: "available source metadata",
+          source: "Accessible workspace knowledge endpoints",
+          scope: "Shared workspace references; not project-specific evidence",
+          reuse: memory.enabled ? "enabled" : "disabled or unavailable",
+        });
+        const profile = (name) => {
+          const key = id("profile", name || "workspace");
+          if (!nodes.has(key)) add("profile", [name || "workspace"], name || "Workspace profile");
+          link(root, key, "organizes profile");
+          return key;
+        };
+        library.forEach((source, index) => {
+          const key = add(
+            "reference",
+            ["profile", source.id || source.path || index],
+            source.title || source.path || "Profile document",
+            {
+              ...source,
+              status: source.status || "profile reference; source approval applies",
+              source: source.path || source.source || "/api/workspace/knowledge",
+            },
+          );
+          link(profile(contributors.profile), key, "contains reference");
+        });
+        agents.forEach((agent) => {
+          const versions = [agent.published, agent.latest].filter(
+            (version, index, all) =>
+              version && all.findIndex((entry) => entry?.revision === version.revision) === index,
+          );
+          versions.forEach((version) => {
+            const definition = version.definition || {};
+            const published = agent.published?.revision === version.revision;
+            const key = add(
+              "reference",
+              ["contributor", agent.id, version.revision],
+              definition.name || agent.id,
+              {
+                status: published ? "published reference" : "unpublished revision; not active",
+                revision: version.revision,
+                profile: definition.profile,
+                purpose: definition.purpose,
+                instructions: definition.instructions,
+                knowledge: definition.knowledge,
+                source: definition.source_reference,
+                reviewed_by: version.reviewed_by,
+              },
+            );
+            link(
+              profile(definition.profile),
+              key,
+              published ? "publishes reference" : "holds unpublished revision",
+            );
+            (definition.stages || []).forEach((name) => {
+              const stageKey = add("stage", [name], name, { status: "workflow stage" });
+              link(root, stageKey, "has workflow stage");
+              link(key, stageKey, published ? "configured for stage" : "proposed for stage");
+            });
+          });
+        });
+        standards.forEach(([name, content]) => {
+          const key = add("standard", [name], `${name} standards`, {
+            content,
+            source: "/api/workspace/standards",
+            status: "workspace guidance",
+          });
+          link(root, key, "defines guidance");
+        });
+        rules.forEach((rule, index) => {
+          const key = add(
+            "rule",
+            ["workspace", rule.id || index],
+            rule.id || rule.name || "Business rule",
+            {
+              ...rule,
+              source: rule.source || "/api/workspace/rules",
+              status: rule.status || "workspace rule; review source approval",
+            },
+          );
+          link(root, key, "configures rule");
+        });
+        for (const [collection, identity] of [
+          ["suites", "memory_key"],
+          ["approved_outputs", "artifact_id"],
+        ]) {
+          (memory[collection] || []).forEach((record, index) => {
+            const key = add(
+              "memory",
+              [collection, record[identity] || index],
+              record.feature || record.title || record[identity] || "Saved output",
+              {
+                ...record,
+                status:
+                  collection === "suites" ? "validated suite summary" : "approved output summary",
+                source: "/api/workspace/knowledge",
+                collection,
+              },
+            );
+            link(root, key, "stores output summary");
+          });
+        }
+      }
+    }
     return { nodes: [...nodes.values()], links: [...links.values()], projects };
   }
   const example = {
@@ -343,7 +465,7 @@
           })[char],
       );
     return [
-      "# Business model knowledge graph",
+      "# System knowledge graph",
       "",
       "```mermaid",
       `flowchart ${tree ? "TD" : "LR"}`,

@@ -87,6 +87,11 @@
           "Search reference content, rules, standards and saved-record summaries.",
         ],
         [
+          "Knowledge graph",
+          "/knowledge?view=graph",
+          "Explore connected knowledge sources, rules, workflow stages and saved evidence.",
+        ],
+        [
           "Product landscape",
           "/documentation#product-landscape",
           "Read how this application’s systems connect.",

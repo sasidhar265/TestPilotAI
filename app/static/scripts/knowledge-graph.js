@@ -1,5 +1,6 @@
 (() => {
-  if (document.body.dataset.knowledgeView && document.body.dataset.knowledgeView !== "graph") return;
+  if (document.body.dataset.knowledgeView && document.body.dataset.knowledgeView !== "graph")
+    return;
   const $ = (id) => document.getElementById(id);
   const data = window.KnowledgeGraphData;
   const colors = [
@@ -43,7 +44,7 @@
     $("graph-kind").add(new Option(label(kind), kind));
     const item = document.createElement("span"),
       dot = document.createElement("i");
-    dot.style.background = colors[index];
+    dot.style.background = colors[index % colors.length];
     item.append(dot, document.createTextNode(label(kind)));
     $("graph-legend").append(item);
   });
@@ -66,7 +67,7 @@
     selected = identifier;
     $("graph-detail-title").textContent = node.label;
     $("graph-detail-description").textContent =
-      `${label(node.kind)}${$("graph-source").value === "example" ? " · illustrative example" : " · stored record"}`;
+      `${label(node.kind)}${$("graph-source").value === "example" ? " · illustrative example" : " · available system source"}`;
     $("graph-detail-fields").replaceChildren();
     Object.entries(node.fields)
       .filter(([, value]) => value !== undefined && value !== null && value !== "")
@@ -74,7 +75,8 @@
         const term = document.createElement("dt"),
           description = document.createElement("dd");
         term.textContent = key;
-        description.textContent = value;
+        description.textContent =
+          typeof value === "object" ? JSON.stringify(value, null, 2) : value;
         $("graph-detail-fields").append(term, description);
       });
     const neighbors = new Set([identifier]);
@@ -143,10 +145,10 @@
     svg.replaceChildren();
     positions = new Map();
     const layers = [
-      ["project", "domain", "product"],
-      ["requirement", "baseline", "journey", "rule"],
-      ["suite", "test"],
-      ["cycle", "result"],
+      ["workspace", "project", "domain", "product"],
+      ["profile", "requirement", "baseline", "journey", "rule"],
+      ["reference", "standard", "suite", "test"],
+      ["stage", "memory", "cycle", "result"],
       ["defect"],
     ];
     const columns = layers.map((types) => nodes.filter((node) => types.includes(node.kind)));
@@ -250,9 +252,9 @@
           x: 0,
           y: 15,
           rx: 2,
-          style: `fill:${colors[index]}`,
+          style: `fill:${colors[index % colors.length]}`,
         }),
-        make("circle", { cx: 14, cy: 17, r: 4, fill: colors[index] }),
+        make("circle", { cx: 14, cy: 17, r: 4, fill: colors[index % colors.length] }),
         make("text", { x: 25, y: 21, class: "node-kind" }, label(node.kind)),
         make("text", { x: 12, y: 43 }, crop(node.label)),
         make(
@@ -295,13 +297,13 @@
     svg.style.display = nodes.length ? "block" : "none";
     $("graph-empty").textContent = graph.nodes.length
       ? "No matching nodes. Clear the search or change the focus."
-      : "No lifecycle records are saved for this source. Explore the Example graph, or create requirements in Test management.";
+      : "No knowledge or lifecycle records are available for this source. Add knowledge references or explore the illustrative Example graph.";
     $("graph-counts").textContent =
       `${nodes.length} nodes · ${links.length} relationships${included.size > 300 ? " · first 300 nodes shown; narrow the project or search" : ""}`;
     $("graph-status").dataset.example = example;
     $("graph-status").textContent = example
       ? "Example graph · illustrative records only. These are not stored requirements, approved tests or execution evidence. Choose Live records to inspect your project."
-      : "Live view · domain catalogue nodes are references. Evidence links require explicit project, requirement-version and test mappings. No coverage is inferred from matching names.";
+      : "Live system knowledge · profile documents, contributor revisions, rules, standards and saved summaries are references. Stage links describe configuration, not proof of use. Project filters scope lifecycle evidence; shared knowledge remains visible. No coverage is inferred from matching names.";
     if (reset || (selected && !visible.has(selected))) {
       selected = "";
       $("graph-detail-title").textContent = "Select a node";
@@ -419,26 +421,49 @@
     $("graph-refresh").disabled = true;
     if (!automatic) $("graph-status").textContent = "Loading lifecycle records…";
     try {
-      const response = await fetch("/api/stlc", { credentials: "same-origin", cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load lifecycle records. Refresh to retry.");
-      const correlation = response.headers.get("x-request-id");
+      const sources = [
+        ["lifecycle", "/api/stlc"],
+        ["finance_domain", "/api/finance/domain-pack"],
+        ["contributors", "/api/knowledge-agents"],
+        ["memory", "/api/workspace/knowledge"],
+        ["rules", "/api/workspace/rules"],
+        ["standards", "/api/workspace/standards"],
+      ];
+      const failures = [];
+      let correlation = null;
+      const responses = await Promise.all(
+        sources.map(async ([name, path]) => {
+          try {
+            const response = await fetch(path, { credentials: "same-origin", cache: "no-store" });
+            if (!response.ok) throw new Error();
+            if (name === "lifecycle") correlation = response.headers.get("x-request-id");
+            return [name, await response.json()];
+          } catch {
+            failures.push(name);
+            return [name, null];
+          }
+        }),
+      );
+      if (failures.length === sources.length)
+        throw new Error("Knowledge sources unavailable. Refresh to retry.");
+      const records = Object.fromEntries(responses);
+      const snapshot = {
+        ...(records.lifecycle || {}),
+        system_knowledge: {
+          contributors: records.contributors,
+          memory: records.memory,
+          rules: records.rules,
+          standards: records.standards,
+        },
+      };
+      if (
+        Array.isArray(records.finance_domain?.products) &&
+        Array.isArray(records.finance_domain?.journeys)
+      )
+        snapshot.finance_domain = records.finance_domain;
       $("graph-log-link").href = correlation
         ? `/logs?request_id=${encodeURIComponent(correlation)}`
         : "/logs";
-      const snapshot = await response.json();
-      try {
-        const domainResponse = await fetch("/api/finance/domain-pack", {
-          credentials: "same-origin",
-          cache: "no-store",
-        });
-        if (domainResponse.ok) {
-          const domain = await domainResponse.json();
-          if (Array.isArray(domain.products) && Array.isArray(domain.journeys))
-            snapshot.finance_domain = domain;
-        }
-      } catch {
-        /* Lifecycle evidence remains visible if the domain source is unavailable. */
-      }
       if (revision !== request) return;
       const changed = JSON.stringify(live) !== JSON.stringify(snapshot);
       live = snapshot;
@@ -450,7 +475,7 @@
         render(!automatic);
       }
       $("graph-live-state").textContent =
-        `Updated ${new Date().toLocaleTimeString()} · refreshes every 30 seconds`;
+        `Updated ${new Date().toLocaleTimeString()} · refreshes every 30 seconds${failures.length ? ` · Incomplete: ${failures.join(", ")} unavailable` : " · all sources loaded"}`;
     } catch (error) {
       if (revision === request) {
         $("graph-status").dataset.example = "false";

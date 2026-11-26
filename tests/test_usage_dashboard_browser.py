@@ -24,9 +24,7 @@ def test_usage_dashboard_filters_themes_empty_error_and_navigation():
             path = url.path
             if path in ["/", "/usage"] or path.startswith("/static/"):
                 f = root / (
-                    "index.html"
-                    if path in ["/", "/usage"]
-                    else path.removeprefix("/static/")
+                    "index.html" if path in ["/", "/usage"] else path.removeprefix("/static/")
                 )
                 r.fulfill(body=f.read_bytes(), content_type=mimetypes.guess_type(f)[0])
                 return
@@ -92,11 +90,38 @@ def test_usage_dashboard_filters_themes_empty_error_and_navigation():
         page.route("**/*", route)
         page.goto("http://localhost/")
         assert not periods
-        page.locator('.primary-nav a[href="/usage"]').click()
+        page.goto("http://localhost/usage")
         playwright.expect(page.locator("#usage-cards")).to_contain_text("240")
         playwright.expect(page.locator("#usage-cards")).to_contain_text("$0.4813")
         playwright.expect(page.locator("#usage-cards")).to_contain_text("Partial subtotal")
         assert page.locator("#usage-models img").count() == 0
+        playwright.expect(page.locator("#usage-coverage")).to_contain_text("Pricing coverage: 86%")
+        playwright.expect(page.locator("#usage-coverage")).to_contain_text(
+            "total AI spend is unknown"
+        )
+        for name, value in {
+            "accepted": "100",
+            "minutes": "12",
+            "review": "5",
+            "hourly": "50",
+            "spend": "100",
+        }.items():
+            page.locator(f"#usage-{name}").fill(value)
+        playwright.expect(page.locator("#usage-value-result")).to_contain_text(
+            "Net value: $650.0000"
+        )
+        playwright.expect(page.locator("#usage-value-result")).to_contain_text(
+            "Cost per accepted case: $3.5000"
+        )
+        page.locator("#usage-review").fill("30")
+        playwright.expect(page.locator("#usage-value-result")).to_contain_text("net cost")
+        page.locator("#usage-spend").fill("-1")
+        playwright.expect(page.locator("#usage-value-result")).to_contain_text("non-negative")
+        with page.expect_download() as download_info:
+            page.locator("#export-usage").click()
+        exported = Path(download_info.value.path()).read_text()
+        assert "unpriced_calls" in exported
+        assert "0.48125" in exported
         page.screenshot(path="/tmp/usage-dashboard-desktop.png", full_page=True)
         page.evaluate("document.documentElement.dataset.theme='dark'")
         page.screenshot(path="/tmp/usage-dashboard-dark.png", full_page=True)
@@ -104,6 +129,10 @@ def test_usage_dashboard_filters_themes_empty_error_and_navigation():
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.screenshot(path="/tmp/usage-dashboard-mobile.png", full_page=True)
         page.locator("#usage-period").select_option("7")
+        assert page.locator("#usage-accepted").input_value() == ""
+        playwright.expect(page.locator("#usage-coverage")).to_contain_text(
+            "No recorded model activity"
+        )
         playwright.expect(page.locator("#usage-trend")).to_contain_text(
             "No test generation recorded"
         )
