@@ -401,6 +401,8 @@ class OrganizationHttpMiddleware:
         }
         if path in public_paths or (path.startswith("/static/") and not path.endswith(".html")):
             return True
+        if self.settings.direct_workspace_access:
+            return True
         cookie = SimpleCookie()
         try:
             cookie.load(headers.get(b"cookie", b"").decode("latin-1"))

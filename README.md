@@ -304,7 +304,12 @@ these checks do not establish remaining OpenAI billing credit or Codex usage all
    pip install -e '.[dev]'
    ```
 
-Browser login is enabled when `APP_PASSWORD` and `SESSION_SECRET` are both configured. Set
+The local setup opens the workspace directly with `BROWSER_LOGIN_REQUIRED=false` in `.env`.
+Use this mode only for a local server bound to loopback. To restore sign-in, set
+`BROWSER_LOGIN_REQUIRED=true` and restart the app. Production and installations with
+`API_AUTH_TOKEN` configured retain their existing authentication rules.
+
+Browser login also requires `APP_PASSWORD` and `SESSION_SECRET`. Set
 `APP_USERNAME`, use a password of at least 12 characters, and generate a random session secret of
 at least 32 characters. Signed sessions are stored in an HttpOnly, SameSite=Strict cookie and
 expire after `SESSION_TTL_SECONDS` (eight hours by default). Bearer-token API clients remain

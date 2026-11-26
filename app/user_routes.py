@@ -84,6 +84,7 @@ def profile(
         "initials": initials,
         "is_admin": user["role"] == "admin",
         "is_guest": user["role"] == "guest",
+        "session_required": settings.browser_login_enabled or user["role"] == "guest",
         "guest_access_until": datetime.fromtimestamp(guest_expiry, UTC).isoformat()
         if guest_expiry and user["role"] == "guest"
         else None,

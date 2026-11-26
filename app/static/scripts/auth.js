@@ -9,12 +9,15 @@ let workspaceBusy = false;
 let guestAccessUntil = 0;
 let guestWarningStage = 0;
 let guestWarningDismissTimer = null;
+let sessionRequired = true;
 const isGuest = document.body.dataset.guest === "true";
 
 window
   .loadWorkspaceProfile()
   .then((profile) => {
     guestAccessUntil = Date.parse(profile?.guest_access_until || "") || 0;
+    sessionRequired = profile.session_required !== false;
+    if (!sessionRequired) document.getElementById("logout")?.classList.add("hidden");
   })
   .catch(() => {});
 
@@ -143,6 +146,7 @@ document.getElementById("logout")?.addEventListener("click", async () => {
 });
 
 setInterval(() => {
+  if (!sessionRequired) return;
   // The Settings page owns inactivity while its read-only preview is embedded.
   if (window.parent !== window && new URLSearchParams(location.search).has("appearance-preview"))
     return;

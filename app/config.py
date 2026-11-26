@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     user_database_path: Path = Path(".agent-memory/users.db")
     app_password: SecretStr = SecretStr("")
     session_secret: SecretStr = SecretStr("")
+    browser_login_required: bool = True
     session_ttl_seconds: int = Field(default=8 * 60 * 60, ge=300, le=7 * 24 * 60 * 60)
     temporary_guest_access_until: AwareDatetime | None = None
     allowed_hosts: str = "localhost,127.0.0.1,testserver"
@@ -168,8 +169,18 @@ class Settings(BaseSettings):
         return self.gemini_api_key.get_secret_value()
 
     @property
+    def direct_workspace_access(self) -> bool:
+        return (
+            not self.browser_login_required
+            and not self.is_production
+            and not self.api_auth_token_value
+        )
+
+    @property
     def browser_login_enabled(self) -> bool:
-        return bool(self.app_password_value and self.session_secret_value)
+        return not self.direct_workspace_access and bool(
+            self.app_password_value and self.session_secret_value
+        )
 
     @field_validator("temporary_guest_access_until", mode="before")
     @classmethod
@@ -179,7 +190,8 @@ class Settings(BaseSettings):
     @property
     def temporary_guest_access_active(self) -> bool:
         return (
-            self.temporary_guest_access_until is not None
+            not self.direct_workspace_access
+            and self.temporary_guest_access_until is not None
             and bool(self.session_secret_value)
             and datetime.now(UTC) < self.temporary_guest_access_until
         )

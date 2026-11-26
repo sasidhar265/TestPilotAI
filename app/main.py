@@ -320,7 +320,9 @@ COMPANY_DOCUMENTS = {
 
 @app.get("/login", include_in_schema=False)
 async def login_page(request: Request) -> Response:
-    if valid_session(request.cookies.get(SESSION_COOKIE, ""), settings_at_startup):
+    if settings_at_startup.direct_workspace_access or valid_session(
+        request.cookies.get(SESSION_COOKIE, ""), settings_at_startup
+    ):
         return RedirectResponse("/", status_code=303)
     if settings_at_startup.temporary_guest_access_active:
         html = LOGIN.read_text().replace('id="guest-entry" hidden', 'id="guest-entry"')
