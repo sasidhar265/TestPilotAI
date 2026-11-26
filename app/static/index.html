@@ -201,9 +201,11 @@
                 <a class="profile-signout hidden" id="manage-users" href="/admin/users"
                   >Manage users</a
                 >
-                <button class="profile-signout" id="logout" type="button">
-                  <span aria-hidden="true">↪</span> Sign out
-                </button>
+                <form id="logout-form" action="/logout" method="post" hidden>
+                  <button class="profile-signout" id="logout" type="submit">
+                    <span aria-hidden="true">↪</span> Sign out
+                  </button>
+                </form>
               </section>
             </div>
           </div>
@@ -2269,7 +2271,7 @@
     <script src="/static/scripts/workspace-pages.js?v=20261112-automation-pack-handoff" defer></script>
     <script src="/static/scripts/navigation.js?v=20261115-system-knowledge" defer></script>
     <script src="/static/scripts/theme.js?v=20261110-floating-toggle" defer></script>
-    <script src="/static/scripts/auth.js?v=20261110-preview" defer></script>
+    <script src="/static/scripts/auth.js?v=20261126-signout" defer></script>
     <script src="/static/scripts/index.js?v=20261112-automation-pack-handoff" defer></script>
     <script src="/static/scripts/suite-review.js?v=20261013-popup-overview" defer></script>
     <script src="/static/scripts/usage-dashboard.js?v=20261009-automation-alignment-20260919" defer></script>

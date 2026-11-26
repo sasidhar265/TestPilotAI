@@ -17,7 +17,8 @@ window
   .then((profile) => {
     guestAccessUntil = Date.parse(profile?.guest_access_until || "") || 0;
     sessionRequired = profile.session_required !== false;
-    if (!sessionRequired) document.getElementById("logout")?.classList.add("hidden");
+    const form = document.getElementById("logout-form");
+    if (form) form.hidden = !sessionRequired;
   })
   .catch(() => {});
 
@@ -139,12 +140,6 @@ window.addEventListener("workspace-busy-change", (event) => {
 );
 continueButton.addEventListener("click", continueSession);
 closeButton.addEventListener("click", signOut);
-document.getElementById("logout")?.addEventListener("click", async () => {
-  const button = document.getElementById("logout");
-  button.disabled = true;
-  await signOut();
-});
-
 setInterval(() => {
   if (!sessionRequired) return;
   // The Settings page owns inactivity while its read-only preview is embedded.

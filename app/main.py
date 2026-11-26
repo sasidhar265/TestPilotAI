@@ -382,12 +382,29 @@ def login(credentials: LoginRequest) -> Response:
     return response
 
 
+def clear_auth_cookies(response: Response) -> Response:
+    for cookie in (SESSION_COOKIE, GUEST_COOKIE):
+        response.delete_cookie(
+            cookie,
+            path="/",
+            secure=settings_at_startup.is_production,
+            httponly=True,
+            samesite="strict",
+        )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.post("/api/auth/logout", include_in_schema=False)
 async def logout() -> Response:
-    response = Response(content='{"authenticated":false}', media_type="application/json")
-    response.delete_cookie(SESSION_COOKIE, path="/", samesite="strict")
-    response.delete_cookie(GUEST_COOKIE, path="/", samesite="strict")
-    return response
+    return clear_auth_cookies(
+        Response(content='{"authenticated":false}', media_type="application/json")
+    )
+
+
+@app.post("/logout", include_in_schema=False)
+async def browser_logout() -> Response:
+    return clear_auth_cookies(RedirectResponse("/login", status_code=303))
 
 
 @app.get("/project-dashboard", include_in_schema=False)

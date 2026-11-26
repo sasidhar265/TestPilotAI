@@ -158,9 +158,11 @@
                 <a class="profile-signout hidden" id="manage-users" href="/admin/users"
                   >Manage users</a
                 >
-                <button class="profile-signout" id="logout" type="button">
-                  <span aria-hidden="true">↪</span> Sign out
-                </button>
+                <form id="logout-form" action="/logout" method="post" hidden>
+                  <button class="profile-signout" id="logout" type="submit">
+                    <span aria-hidden="true">↪</span> Sign out
+                  </button>
+                </form>
               </section>
             </div>
           </div>
@@ -553,7 +555,7 @@
     <script src="/static/scripts/navigation.js?v=20261115-system-knowledge" defer></script>
     <script src="/static/scripts/theme.js?v=20261110-floating-toggle" defer></script>
     <script src="/static/scripts/workspace-profile.js?v=20261010-simplified" defer></script>
-    <script src="/static/scripts/auth.js?v=20261110-preview" defer></script>
+    <script src="/static/scripts/auth.js?v=20261126-signout" defer></script>
     <script src="/static/scripts/user-guide.js?v=20260923" defer></script>
     <script src="/static/scripts/workflow-navigation.js?v=20261013-sidebar-only" defer></script>
     <script src="/static/scripts/role-access.js?v=20261010-simplified" defer></script>

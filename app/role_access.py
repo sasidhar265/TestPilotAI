@@ -132,6 +132,7 @@ async def enforce_role_access(
         "/guest",
         "/api/auth/login",
         "/api/auth/logout",
+        "/logout",
         "/api/auth/profile",
         "/api/health",
         "/api/live",

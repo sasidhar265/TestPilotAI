@@ -59,7 +59,7 @@ def valid_guest_session(value: str, settings: Settings) -> bool:
 
 
 def guest_request_allowed(path: str, method: str) -> bool:
-    if path == "/api/auth/logout" and method == "POST":
+    if path in {"/logout", "/api/auth/logout"} and method == "POST":
         return True
     return method in {"GET", "HEAD"} and path in GUEST_READ_PATHS
 
