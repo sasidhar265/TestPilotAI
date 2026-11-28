@@ -216,6 +216,30 @@
               configuration supplied by your administrator.
             </p>
           </section>
+          <section class="section" id="agent-behavior">
+            <div class="section-heading">
+              <div><h2>Find agents, skills and guardrails</h2></div>
+            </div>
+            <p>
+              Select <a href="/agent-information">Agents</a> in the sidebar to see agent roles.
+              Open <a href="/knowledge?view=overview">Knowledge</a> and look under
+              <strong>Agent behavior</strong> for Skills, Prompts and Guardrails.
+            </p>
+            <dl>
+              <dt><a href="/agent-information">Agents</a></dt>
+              <dd>Role instructions in <code>.github/agents/</code> and implementations in <code>app/agents/</code>.</dd>
+              <dt><a href="/documentation#knowledge-skills">Skills</a></dt>
+              <dd>Registered procedures in <code>.github/skills/</code>.</dd>
+              <dt><a href="/documentation#knowledge-prompts">Prompts</a></dt>
+              <dd>Agent instructions in <code>.github/agents/</code> and maintainer prompts in <code>.github/prompts/</code>.</dd>
+              <dt><a href="/documentation#knowledge-guardrails">Guardrails and model policy</a></dt>
+              <dd>Source trust, approval, provider and tool limits, and execution evidence in <code>.github/guardrails/</code>. Mandatory models are documented in <code>.github/agents/model-policy.md</code>.</dd>
+              <dt><a href="/settings#domain-profile-settings">Domain profiles</a> and <a href="/knowledge-agents">Manage knowledge</a></dt>
+              <dd>Built-in profiles live in <code>.github/agent-profiles/</code>. The application stores user-managed profiles and knowledge revisions.</dd>
+              <dt><a href="/documentation#code-map">Code map</a></dt>
+              <dd>Find workflow orchestration in <code>app/orchestration/</code> and shared standards and baselines in <code>workspace/</code>.</dd>
+            </dl>
+          </section>
           <section class="section" id="requirements">
             <div class="section-heading">
               <span class="section-number">02</span>

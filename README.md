@@ -1284,7 +1284,19 @@ has no Knowledge child items, and Data still opens saved outputs directly.
 
 ## Application skills and guardrails
 
-Knowledge → **Skills** and **Guardrails** list the repository-owned procedures and boundaries.
+Open **Administration → User guide → Find agents, skills and guardrails** for links to the
+catalogues. In the sidebar, **Agents** opens the agent directory and **Knowledge** opens the
+overview board, where the **Agent behavior** column contains Skills, Prompts and Guardrails.
+
+| What to find | In the application | In the repository |
+| --- | --- | --- |
+| Agent roles and implementations | **Agents** (`/agent-information`) | [Agent instructions](.github/agents/) and [Python implementations](app/agents/) |
+| Skills | **Knowledge → Agent behavior → Skills** | [Skill files](.github/skills/) and [runtime registration](app/agents/agent_instructions.py) |
+| Prompts | **Knowledge → Agent behavior → Prompts** | [Agent instructions](.github/agents/) and [maintainer prompts](.github/prompts/) |
+| Guardrails and mandatory models | **Knowledge → Agent behavior → Guardrails** | [Guardrail files](.github/guardrails/) and [model policy](.github/agents/model-policy.md) |
+| Domain profiles and published knowledge | **Settings → Domain profile** and **Manage knowledge** | [Built-in profiles](.github/agent-profiles/) and [shared standards and baselines](workspace/). User-managed definitions and revisions are stored by the application. |
+| Workflow and enforcement code | **Knowledge → Product understanding → Code map** | [Orchestration](app/orchestration/), [role checks](app/api/role_access.py), and [automation generators](automation/generators/) |
+
 Six skill files in `.github/skills/` cover requirements analysis, reviewed test design, BDD
 packs, execution evidence, knowledge maintenance and workspace customization. The last skill is
 maintainer guidance; relevant runtime agents receive the other registered skills explicitly.
