@@ -1124,8 +1124,8 @@ A custom workspace background automatically derives readable text, surfaces, bor
 accents and status colours. Normal palette text targets a 4.5:1 contrast ratio against
 its backgrounds. Preview these changes before saving; reset restores theme defaults.
 A custom background takes precedence over the light/dark palette while selected.
-A floating sun/moon button in the bottom-right corner instantly switches between light
-and dark mode and saves the choice for this browser.
+The **?** button in the bottom-right corner opens the Help chatbot. Change the theme in
+**Settings → Appearance**.
 Theme preferences are previewed before saving, are saved in the current browser and are available
 to all signed-in roles. Shared branding continues to require an administrator. The
 Settings live preview shows unsaved identity, colour, typography and navigation edits.

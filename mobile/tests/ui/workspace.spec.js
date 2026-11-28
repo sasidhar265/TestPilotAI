@@ -11,6 +11,29 @@ async function signIn(page) {
   await expect(page.locator("body")).toHaveClass(/mobile-ready/);
 }
 
+test("preset help opens across bundled workspace screens", async ({ page }) => {
+  await signIn(page);
+  const launcher = page.getByRole("button", { name: "Help chatbot", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Help chatbot" });
+
+  await launcher.click();
+  await expect(dialog.getByRole("group").getByRole("button")).toHaveCount(6);
+  await dialog.getByRole("button", { name: "Where can I find agents and guardrails?" }).click();
+  await expect(dialog).toContainText("look under Agent behavior");
+  await dialog.getByRole("button", { name: "Close help chatbot" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto("/settings");
+  await expect(page.locator("body")).toHaveClass(/mobile-ready/);
+  await launcher.click();
+  await dialog.getByRole("button", { name: "Where do I find test results?" }).click();
+  await dialog.getByRole("link", { name: "Find reports and track progress" }).click();
+  await expect(page).toHaveURL(/\/user-guide#reports$/);
+  await expect(
+    page.getByRole("heading", { name: "Find reports and track progress" }),
+  ).toBeVisible();
+});
+
 test("sign-in, mobile navigation, reload and sign-out use the bundled pages", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

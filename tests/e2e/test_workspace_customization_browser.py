@@ -413,20 +413,25 @@ def test_settings_preview_isolation_overlay_and_save(live_page, width):
     profile = page.locator("#profile-toggle").bounding_box()
     assert gear["x"] + gear["width"] <= profile["x"]
     assert abs((gear["y"] + gear["height"] / 2) - (profile["y"] + profile["height"] / 2)) < 2
-    theme_toggle = page.locator("#floating-theme-toggle")
-    assert theme_toggle.is_visible()
-    initial_theme = page.locator("html").get_attribute("data-theme")
-    theme_toggle.click()
-    assert page.locator("html").get_attribute("data-theme") != initial_theme
-    assert page.evaluate("localStorage.getItem('quality-lifecycle-studio-theme')") == (
-        page.locator("html").get_attribute("data-theme")
-    )
-    position = theme_toggle.bounding_box()
+    assert page.locator("#floating-theme-toggle").count() == 0
+    launcher = page.locator(".help-chat-launcher")
+    assert launcher.is_visible()
+    position = launcher.bounding_box()
     assert 0 <= width - position["x"] - position["width"] <= 30
     assert 0 <= 900 - position["y"] - position["height"] <= 30
-    theme_toggle.click()
-    assert page.locator("html").get_attribute("data-theme") == initial_theme
-    assert page.frame_locator("#main-screen-preview").locator("#floating-theme-toggle").count() == 0
+    assert page.frame_locator("#main-screen-preview").locator(".help-chat-launcher").count() == 0
+
+    initial_theme = page.evaluate("window.workspaceTheme.get()")
+    initial_display = page.locator("html").get_attribute("data-theme")
+    next_theme = "dark" if initial_display == "light" else "light"
+    page.locator(f'[data-theme-option="{next_theme}"]').click()
+    assert page.locator("html").get_attribute("data-theme") == initial_display
+    page.locator("#save-personal-theme").click()
+    assert page.locator("html").get_attribute("data-theme") == next_theme
+    assert page.evaluate("localStorage.getItem('quality-lifecycle-studio-theme')") == next_theme
+    page.locator(f'[data-theme-option="{initial_theme}"]').click()
+    page.locator("#save-personal-theme").click()
+    assert page.locator("html").get_attribute("data-theme") == initial_display
     original = page.locator(".brand strong").inner_text()
     title = "Workspace " + uuid4().hex[:8]
     page.locator('input[name="title"]').fill(title)

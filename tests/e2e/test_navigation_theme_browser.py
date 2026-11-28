@@ -11,7 +11,7 @@ from app.services.appearance import Appearance
 @pytest.mark.parametrize(
     "name", ["index", "documentation", "user-guide", "knowledge", "logs", "users", "api-docs"]
 )
-def test_collapsed_sidebar_theme_toggle_stays_visible_and_persists(name):
+def test_collapsed_sidebar_help_launcher_stays_visible_and_navigation_persists(name):
     root = Path(__file__).parents[2] / "app/static"
     sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
     with sync_playwright() as pw:
@@ -83,21 +83,23 @@ def test_collapsed_sidebar_theme_toggle_stays_visible_and_persists(name):
             assert page.locator(f'.primary-nav a[href="{destination}"]').count() == 1
         assert page.locator("main").evaluate("e => getComputedStyle(e).paddingLeft") == "40px"
         page.locator("#sidebar-toggle").click()
-        for theme in ["dark", "light"]:
-            button = page.locator("#floating-theme-toggle")
-            box = button.bounding_box()
-            hit = button.evaluate(
-                "(e)=>{const r=e.getBoundingClientRect();"
-                "return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}"
-            )
-            assert button.evaluate("(e)=>e.parentElement===document.body")
-            assert box["width"] >= 44 and box["height"] >= 44
-            assert box["x"] >= page.locator(".sidebar").bounding_box()["width"]
-            assert page.locator(".sidebar").evaluate("(e)=>e.scrollLeft") == 0
-            assert hit, f"{name}: theme toggle clipped or covered"
-            button.click(timeout=3000)
-            assert page.evaluate("localStorage.getItem('quality-lifecycle-studio-theme')") == theme
-            assert page.locator("html").get_attribute("data-theme") == theme
+        assert page.locator("#floating-theme-toggle").count() == 0
+        button = page.locator(".help-chat-launcher")
+        box = button.bounding_box()
+        hit = button.evaluate(
+            "(e)=>{const r=e.getBoundingClientRect();"
+            "return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}"
+        )
+        assert button.evaluate("(e)=>e.parentElement===document.body")
+        assert box["width"] >= 44 and box["height"] >= 44
+        assert box["x"] >= page.locator(".sidebar").bounding_box()["width"]
+        assert page.locator(".sidebar").evaluate("(e)=>e.scrollLeft") == 0
+        assert hit, f"{name}: help launcher clipped or covered"
+        button.click(timeout=3000)
+        dialog = page.get_by_role("dialog", name="Help chatbot")
+        assert dialog.is_visible()
+        page.keyboard.press("Escape")
+        assert not dialog.is_visible()
         page.reload()
         assert page.locator("#sidebar-toggle").get_attribute("aria-expanded") == "false"
         if name in {"documentation", "user-guide", "knowledge", "logs", "api-docs"}:
