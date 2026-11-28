@@ -6,8 +6,14 @@ from app.agents import AgentKind, AgentRegistry, FunctionalAgentDescriptor
 from app.agents.output_agent import OutputAgent
 from app.agents.runner import CopilotGenerationError
 from app.agents.test_case_validator import TestCaseValidatorAgent, ValidationReport
-from app.models import ExecutionMode, GenerateRequest, GenerationTarget, TestFormat, TestSuite
-from app.observability import publish_lifecycle_event
+from app.core.observability import publish_lifecycle_event
+from app.schemas.models import (
+    ExecutionMode,
+    GenerateRequest,
+    GenerationTarget,
+    TestFormat,
+    TestSuite,
+)
 
 logger = logging.getLogger(__name__)
 

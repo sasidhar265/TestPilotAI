@@ -23,7 +23,7 @@ relevant agent or to the selected project's `.github/agent-profiles/<profile>/kn
 Project-specific conditions belong in the profile's `profile.md` or existing per-agent override.
 These files provide prompt context and examples; editing them does not fine-tune model weights.
 
-Keep operational flags in `workspace/runtime-config.toml`, resolved through `app.config.Settings`.
+Keep operational flags in `workspace/runtime-config.toml`, resolved through `app.core.config.Settings`.
 Agent and skill instructions define responsibilities and policies, rather than duplicating flag
 values. See the root README's runtime-configuration section for precedence and supported options.
 
@@ -44,7 +44,7 @@ none of these is the editable shared business-rule store.
 ## Application skills and shared guardrails
 
 Reusable procedures live in `.github/skills/<name>/SKILL.md`. The allowlisted `AGENT_SKILLS`
-registry in `app/agent_instructions.py` attaches relevant skills to canonical agents and aliases.
+registry in `app/agents/agent_instructions.py` attaches relevant skills to canonical agents and aliases.
 `workspace-customization` is available for UI maintenance; it is not injected into test generation.
 
 Shared guardrails live in `.github/guardrails/`: source trust, workflow/approval boundaries,

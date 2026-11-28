@@ -11,7 +11,7 @@ from openpyxl.styles import Alignment
 
 from app.agents import AgentKind, FunctionalAgentDescriptor
 from app.agents.test_case_validator import ValidationReport
-from app.models import ExecutionMode, ExportFormat, TestSuite
+from app.schemas.models import ExecutionMode, ExportFormat, TestSuite
 
 
 def _short_step(value: str, limit: int = 100) -> str:
@@ -94,7 +94,7 @@ class ContextConverterAgent:
             content = self._feature(suite)
             return ConvertedArtifact(content, "automation-tests.feature", "text/x-gherkin")
         if output_format == ExportFormat.PDF:
-            from app.pdf_exporter import suite_to_pdf
+            from app.services.pdf_exporter import suite_to_pdf
 
             return ConvertedArtifact(suite_to_pdf(suite), "test-suite.pdf", "application/pdf")
         content = self._json(suite)
@@ -194,7 +194,7 @@ class ContextConverterAgent:
         for case in suite.test_cases:
             if case.execution_mode.value != "automation":
                 continue
-            from app.workspace_policy import without_tags
+            from app.services.workspace_policy import without_tags
 
             scenario = without_tags(case.gherkin or "").strip()
             if not scenario.startswith(("Scenario:", "Scenario Outline:")):

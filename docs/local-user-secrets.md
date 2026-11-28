@@ -19,11 +19,11 @@ Loading is off by default and disabled outside `ENVIRONMENT=development` even wh
 Set values with Microsoft's CLI, using the application's existing configuration names:
 
 ```bash
-dotnet user-secrets set API_AUTH_TOKEN '<your-local-token>' --project automation/QualityLifecycle.Automation.csproj
-dotnet user-secrets set APP_USERNAME '<your-local-username>' --project automation/QualityLifecycle.Automation.csproj
-dotnet user-secrets set APP_PASSWORD '<your-local-password>' --project automation/QualityLifecycle.Automation.csproj
-dotnet user-secrets set SESSION_SECRET '<your-local-session-secret>' --project automation/QualityLifecycle.Automation.csproj
-dotnet user-secrets set QUALITY_LIFECYCLE_BASE_URL 'http://127.0.0.1:8000' --project automation/QualityLifecycle.Automation.csproj
+dotnet user-secrets set API_AUTH_TOKEN '<your-local-token>' --project automation/frameworks/repository/QualityLifecycle.Automation.csproj
+dotnet user-secrets set APP_USERNAME '<your-local-username>' --project automation/frameworks/repository/QualityLifecycle.Automation.csproj
+dotnet user-secrets set APP_PASSWORD '<your-local-password>' --project automation/frameworks/repository/QualityLifecycle.Automation.csproj
+dotnet user-secrets set SESSION_SECRET '<your-local-session-secret>' --project automation/frameworks/repository/QualityLifecycle.Automation.csproj
+dotnet user-secrets set QUALITY_LIFECYCLE_BASE_URL 'http://127.0.0.1:8000' --project automation/frameworks/repository/QualityLifecycle.Automation.csproj
 ```
 
 Other existing settings, such as `OPENAI_API_KEY`, `GEMINI_API_KEY`, `API_BASE_URL`,
@@ -48,7 +48,7 @@ Start the app and run the existing BDD suite:
 
 ```bash
 python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-dotnet test automation/QualityLifecycle.Automation.csproj
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj
 ```
 
 Run those commands in separate terminals with the same opt-in environment. For direct

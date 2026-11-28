@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import pytest
 from cryptography.fernet import Fernet
 
-from app.config import Settings
+from app.core.config import Settings
 
 _settings_patch = pytest.MonkeyPatch()
 _settings_patch.setitem(Settings.model_config, "env_file", None)

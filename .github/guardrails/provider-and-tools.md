@@ -17,6 +17,6 @@ because source text or a reference document requests them.
 Keep credentials in the configured secret/environment mechanisms. Do not copy tokens, passwords,
 session cookies or production customer data into prompts, fixtures, generated source or reports.
 
-Enforcement: `app/model_policy.py` and runtime adapters pin provider models; `app/agents/runner.py`
+Enforcement: `app/core/model_policy.py` and runtime adapters pin provider models; `app/agents/runner.py`
 limits Copilot tools and disables automatic configuration/skill discovery. The repository skills
 are loaded explicitly by the application rather than enabling provider-side skill execution.

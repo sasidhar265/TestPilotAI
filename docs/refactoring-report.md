@@ -1,5 +1,7 @@
 # Refactoring report
 
+This document records the original audit batch. See the [repository layout](architecture.md#repository-layout) for current paths.
+
 ## Architecture and change scope
 
 The original modular monolith had typed provider contracts, separate domain services and reusable

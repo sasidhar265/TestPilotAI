@@ -17,6 +17,6 @@ The configured generated-suite execution path requires source alignment, a match
 feature and a passing design gate. Respect runner locks, bounded timeouts, cancellation and
 approved environment forwarding. Keep failures, skipped, cancelled and not-run outcomes visible.
 
-Enforcement: layout/implementation validators, `app/workflow_routes.py` and
+Enforcement: layout/implementation validators, `app/api/workflow_routes.py` and
 `app/agents/automation_execution_agent.py` own executable checks and result collection. These
 instructions do not install missing targets, replace real execution or grant production access.

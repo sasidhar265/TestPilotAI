@@ -8,8 +8,8 @@ from typing import Any
 
 import httpx
 
-from app.config import Settings
-from app.model_policy import CODEX_MODEL, COPILOT_MODEL, COPILOT_ROUTES
+from app.core.config import Settings
+from app.core.model_policy import CODEX_MODEL, COPILOT_MODEL, COPILOT_ROUTES
 
 # Providers that recently reported a hard quota/usage limit. Access probes can validate
 # credentials and model policy, but they cannot reliably predict provider generation quota.

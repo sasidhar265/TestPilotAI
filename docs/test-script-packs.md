@@ -73,16 +73,16 @@ target tools and are not imported into the repository BDD dashboard.
 
 ## Verification
 
-`automation/Features/ScriptPacks.feature` exercises API performance, browser performance and database generation/download targets
+`automation/frameworks/repository/Features/ScriptPacks.feature` exercises API performance, browser performance and database generation/download targets
 plus mapping and approval failures through ReqnRoll and HttpClient. Its fixtures use the
 existing workspace health endpoint and constant SQL queries; they do not invent business
 schemas. Run against a separately started test application:
 
 ```sh
 QUALITY_LIFECYCLE_BASE_URL=http://127.0.0.1:8766 \
-dotnet test automation/QualityLifecycle.Automation.csproj \
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj \
   --filter 'FullyQualifiedName~PerformanceAndDatabaseScriptPacks' \
-  --results-directory automation/TestResults/Reports/script-packs
+  --results-directory automation/frameworks/repository/TestResults/Reports/script-packs
 ```
 
 Supply `API_AUTH_TOKEN` when the target requires authentication. Repository API tests verify

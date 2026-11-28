@@ -2,7 +2,7 @@
 
 Automobile finance test design from quotation requirements to reviewed execution evidence.
 
-See the [architecture](docs/architecture.md), [testing strategy](docs/testing-strategy.md),
+See the [repository layout](docs/architecture.md#repository-layout), [testing strategy](docs/testing-strategy.md),
 and [architecture audit](docs/architecture-audit.md) for contributor and operator guidance.
 
 Android and iOS projects are available in [`mobile/`](mobile/README.md), including
@@ -218,7 +218,7 @@ project contracts remain missing, the app reports the generation issue instead o
 The static check does not replace compiling and running the generated code in its target project.
 
 The repository also includes a live C# BDD automation project at
-`automation/QualityLifecycle.Automation.csproj`, separate from the Python unit and integration
+`automation/frameworks/repository/QualityLifecycle.Automation.csproj`, separate from the Python unit and integration
 tests under `tests/`. Its ReqnRoll features cover the UI
 workspace, health and validation APIs, protected generation requests, and provider-secret
 redaction checks. The project uses Playwright for browser scenarios and `HttpClient` for API
@@ -244,7 +244,7 @@ This is fixture selection, not a change to downstream eligibility configuration.
 duplicate, or inconsistent combinations fail with a specific fixture-data error.
 
 Run the generated C# compile/runtime regression check with
-`RUN_CSHARP_TESTS=1 python3 -m pytest tests/test_reqnroll_implementations.py -q`
+`RUN_CSHARP_TESTS=1 python3 -m pytest tests/contract/test_reqnroll_implementations.py -q`
 (requires .NET 8+ and NuGet access or cached dependencies).
 
 Before calling an AI provider, the application checks a repository-local organizational memory at
@@ -697,12 +697,12 @@ knowledge are layered from `.github/agent-profiles/<profile>/`; the default prof
 - `app/agents/test_case_validator.py`: independent deterministic test-suite validation agent.
 - `app/services/`: application use-case orchestration, independent of HTTP transport.
 - `app/services/document_ingestion.py`: bounded Word, PDF, Excel, and image text extraction.
-- `app/dependencies.py`: composition root for the approved runtime and application services.
-- `app/generator.py`: test-suite request/normalization logic using Markdown instructions and the
+- `app/api/dependencies.py`: composition root for the approved runtime and application services.
+- `app/orchestration/generator.py`: test-suite request/normalization logic using Markdown instructions and the
   shared structured-agent runtime.
-- `app/models.py`: validated API and model-output contracts.
-- `app/jira.py`: Jira Cloud attachment/comment integration.
-- `app/exporter.py`: CSV export.
+- `app/schemas/models.py`: validated API and model-output contracts.
+- `app/integrations/jira.py`: Jira Cloud attachment/comment integration.
+- `app/services/exporter.py`: CSV export.
 - `app/static/index.html`: dependency-free browser UI.
 - `tests/`: fast local tests; external APIs should always be mocked.
 
@@ -794,7 +794,7 @@ and [Behave regular expression matchers](https://behave.readthedocs.io/en/stable
 ## BDD execution history and Allure reports
 
 **Progress & execution** shows only runs of the existing repository BDD project,
-`automation/QualityLifecycle.Automation.csproj`. **Run BDD tests** works without generating a suite.
+`automation/frameworks/repository/QualityLifecycle.Automation.csproj`. **Run BDD tests** works without generating a suite.
 Python/C# unit tests, test generation, automation-pack creation, and manually entered case results
 are excluded from this view.
 
@@ -817,7 +817,7 @@ Older runs without Allure results cannot be retroactively given a report.
 other workspace clients. One BDD run may execute at a time per server process.
 
 History persists in `dashboard.db` beside `ORGANIZATIONAL_MEMORY_PATH`, retaining 200 BDD runs
-independently of other activity. The latest 200 new HTML reports are retained in `automation/TestResults/Reports/`
+independently of other activity. The latest 200 new HTML reports are retained in `automation/frameworks/repository/TestResults/Reports/`
 (beside the configured automation project). Keep this directory on persistent storage.
 Existing downloads also resolve historical reports from `automation-reports/` beside the database. Active runs are process-local.
 Reports contain native scenario/step results and redacted text diagnostics; raw attachments are
@@ -954,7 +954,7 @@ Python app and C# BDD runner. This is opt-in; hosted configuration remains envir
 ## Runtime configuration
 
 Manage operational flags in [workspace/runtime-config.toml](workspace/runtime-config.toml),
-using lowercase fields from `app.config.Settings`. The shared file controls the model-directed
+using lowercase fields from `app.core.config.Settings`. The shared file controls the model-directed
 coordinator, organizational-memory reuse, local User Secrets, BDD build reuse, JSON logging and
 Tree-sitter diagnostic detail. It also accepts non-secret timeout, limit, path and profile options.
 Agents consume resolved Settings values; feature switches do not belong in agent or skill prose.
@@ -1207,7 +1207,7 @@ These settings are workspace-wide and require administrator access to change.
 The browser regression suite uses a temporary database and real local application:
 
 ```bash
-RUN_BROWSER_TESTS=1 .venv/bin/pytest tests/test_workspace_customization_browser.py -q
+RUN_BROWSER_TESTS=1 .venv/bin/pytest tests/e2e/test_workspace_customization_browser.py -q
 ```
 
 Install Playwright and its Chromium browser before running that opt-in suite. It
@@ -1295,7 +1295,7 @@ retries and repairs across the existing provider routes. Codex remains pinned to
 and Copilot to `claude-haiku-4.5`; external skill discovery and tool restrictions are unchanged.
 
 Edit the files to update guidance on the next invocation. Register a new skill in `SKILL_FILES`
-and `AGENT_SKILLS` in `app/agent_instructions.py`; files are not activated merely by uploading
+and `AGENT_SKILLS` in `app/agents/agent_instructions.py`; files are not activated merely by uploading
 knowledge or adding an arbitrary directory. Skill/guardrail edits invalidate generated reuse,
 while existing feedback identity stays separate. These are prompt instructions backed by the
 application's existing validators and authorization checks, not a new policy interpreter or

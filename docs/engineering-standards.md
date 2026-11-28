@@ -5,7 +5,7 @@
 - `app/agents/` owns one-purpose functional agents and immutable capability metadata.
 - `app/services/` owns orchestration and cannot depend on HTTP transport details.
 - `app/main.py` owns request/response translation only; business rules belong below it.
-- `app/models.py` is the validated contract boundary for requests, model output, and integrations.
+- `app/schemas/models.py` is the validated contract boundary for requests, model output, and integrations.
 - Outbound providers must be injected or mockable. Tests and CI must never consume Copilot or Jira.
 
 ## Required quality gates

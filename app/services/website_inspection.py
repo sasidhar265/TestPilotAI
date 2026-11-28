@@ -10,9 +10,9 @@ from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
 import httpx
 from pydantic import BaseModel, Field
 
-from app.config import Settings
-from app.observability import publish_lifecycle_event
-from app.uploaded_brd import issue_brd_receipt, verify_brd_receipt
+from app.core.config import Settings
+from app.core.observability import publish_lifecycle_event
+from app.services.uploaded_brd import issue_brd_receipt, verify_brd_receipt
 
 MAX_BYTES = 750_000
 MAX_TEXT = 24_000

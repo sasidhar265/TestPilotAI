@@ -1,5 +1,7 @@
 # TestPilotAI architecture audit
 
+This document records the original audit batch. See the [repository layout](architecture.md#repository-layout) for current paths.
+
 ## Executive summary
 
 The repository implements a modular FastAPI monolith with a static workspace, a Capacitor mobile

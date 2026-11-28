@@ -10,8 +10,8 @@ from pathlib import Path
 
 from app.agents import AgentKind, FunctionalAgentDescriptor
 from app.agents.context_converter_agent import ConvertedArtifact
-from app.models import ExportFormat, GenerateRequest, TestSuite
-from app.protected_memory import MemoryProtection
+from app.repositories.protected_memory import MemoryProtection
+from app.schemas.models import ExportFormat, GenerateRequest, TestSuite
 
 _WORDS = re.compile(r"[a-z0-9]{3,}")
 

@@ -12,8 +12,8 @@ source revert and rerun the relevant contract tests before rollout.
 | 5     | Verify protected environments, egress, independent runner identities and provenance  | Large      | Approved infrastructure design and recovery exercise          |
 | 6     | Assess dependency locking, storage placement and replica coordination                | Large      | Reproducibility, isolation and load evidence                  |
 
-The source tree keeps its existing top-level directories. The new execution coordination module is
-placed alongside the existing route modules. Further extraction should follow business capabilities
+The current [repository layout](architecture.md#repository-layout) assigns runtime code, automation
+assets, and tests to their own subfolders. Further extraction should follow business capabilities
 and have contract snapshots before moving handlers. Preserve the mandatory provider assignments,
 approved quotation JSON, and the shared framework layout throughout.
 

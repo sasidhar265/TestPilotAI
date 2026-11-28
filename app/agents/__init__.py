@@ -6,8 +6,8 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict
 
-from app.memory import OrganizationalMemory
-from app.models import GenerateRequest, TestSuite
+from app.repositories.memory import OrganizationalMemory
+from app.schemas.models import GenerateRequest, TestSuite
 
 
 class AgentCapability(StrEnum):

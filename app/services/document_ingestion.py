@@ -10,7 +10,7 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from app.agents import AgentKind, FunctionalAgentDescriptor
-from app.models import GenerateRequest, TestFormat
+from app.schemas.models import GenerateRequest, TestFormat
 
 
 class DocumentIngestionError(ValueError):

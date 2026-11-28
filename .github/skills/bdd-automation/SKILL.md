@@ -15,7 +15,7 @@ Use for automated cases or executable pack implementation. Do not force automati
 - For C# API handling use `System.Net.Http.HttpClient`, directly or through `IHttpClientFactory`.
   Preserve non-success responses for assertions. API-only packs do not require Playwright.
 - When quotation behavior is in scope, use the approved
-  [quotation payload](../../../app/templates/framework/QuotationRequest.Json). Preserve its exact
+  [quotation payload](../../../automation/templates/framework/QuotationRequest.Json). Preserve its exact
   field names; introduce no customer, oracle or version fields. Other services keep their own contract.
 - Keep step definitions as thin adapters without if/else, switch/match or ternary expressions.
   Put transport, parsing, assertions and genuinely varying behavior in services or injected strategies.

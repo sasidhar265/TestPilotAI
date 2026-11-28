@@ -7,11 +7,11 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from app.agent_instructions import policy_fingerprint
-from app.config import Settings
-from app.memory import OrganizationalMemory
-from app.observability import publish_lifecycle_event
-from app.workspace_policy import load_business_rules, standards
+from app.agents.agent_instructions import policy_fingerprint
+from app.core.config import Settings
+from app.core.observability import publish_lifecycle_event
+from app.repositories.memory import OrganizationalMemory
+from app.services.workspace_policy import load_business_rules, standards
 
 Artifact = TypeVar("Artifact", bound=BaseModel)
 

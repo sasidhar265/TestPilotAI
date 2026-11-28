@@ -28,7 +28,7 @@ payment and servicing behavior out of generated requirements.
 
 ## Input model — current user-approved contract
 
-The user's supplied request in `app/templates/framework/QuotationRequest.Json` supersedes
+The user's supplied request in `automation/templates/framework/QuotationRequest.Json` supersedes
 older BRD request-shape examples. Its ONLY body sections and fields are:
 
 - Outlet: `code`.

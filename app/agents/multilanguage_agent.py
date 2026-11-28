@@ -8,8 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.agent_instructions import load_agent_instructions
 from app.agents import AgentKind, FunctionalAgentDescriptor
+from app.agents.agent_instructions import load_agent_instructions
 from app.agents.artifact_runner import ArtifactGenerationRunner
 from app.agents.implementation_approval import (
     implementation_approval_policy,
@@ -22,14 +22,14 @@ from app.agents.reqnroll_step_definition_agent import (
     _binding_pattern,
 )
 from app.agents.runner import StructuredAgentDefinition
-from app.automation_layout import layout_instructions, validate_layout
-from app.automation_pack import TEMPLATES, shared_assets
-from app.automation_style import step_style_findings
-from app.config import Settings
-from app.models import ExecutionMode
-from app.observability import publish_lifecycle_event
-from app.quotation_contract import quotation_feature, quotation_instructions
-from app.workspace_policy import standards
+from app.core.config import Settings
+from app.core.observability import publish_lifecycle_event
+from app.schemas.models import ExecutionMode
+from app.services.workspace_policy import standards
+from automation.generators.automation_layout import layout_instructions, validate_layout
+from automation.generators.automation_pack import TEMPLATES, shared_assets
+from automation.generators.automation_style import step_style_findings
+from automation.generators.quotation_contract import quotation_feature, quotation_instructions
 
 Language = Literal["csharp", "java", "python", "javascript", "typescript", "ruby"]
 LANGUAGES = {

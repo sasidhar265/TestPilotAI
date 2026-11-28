@@ -13,12 +13,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from app.agents import AgentKind, FunctionalAgentDescriptor
-from app.auth import SESSION_COOKIE, issue_browser_session
-from app.config import Settings
-from app.models import AutomationRunReport, AutomationRunRequest
-from app.observability import publish_lifecycle_event
+from app.core.auth import SESSION_COOKIE, issue_browser_session
+from app.core.config import Settings
+from app.core.observability import publish_lifecycle_event
+from app.repositories.users import authenticate
+from app.schemas.models import AutomationRunReport, AutomationRunRequest
 from app.services.automation_reports import generate_report
-from app.users import authenticate
 
 _OUTPUT_LIMIT = 12_000
 _SAFE_ENVIRONMENT = (
@@ -364,7 +364,10 @@ def _test_results(path: Path, secrets: list[str] | None = None) -> list[dict[str
         if path.stat().st_size > 10 * 1024 * 1024:
             return []
         root = ET.parse(path).getroot()
-        catalog_path = Path(__file__).resolve().parents[2] / "automation/Input/CaseTitles.Json"
+        catalog_path = (
+            Path(__file__).resolve().parents[2]
+            / "automation/frameworks/repository/Input/CaseTitles.Json"
+        )
         try:
             titles = json.loads(catalog_path.read_text())
         except (OSError, ValueError):

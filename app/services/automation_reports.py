@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 from uuid import uuid4
 
-from app.config import Settings
+from app.core.config import Settings
 
 
 def report_directory(settings: Settings) -> Path:
@@ -24,7 +24,18 @@ def report_path(settings: Settings, identifier: str) -> Path:
         / "automation-reports"
         / f"{identifier}.html"
     )
-    return legacy if not current.exists() and legacy.is_file() else current
+    previous_checkout = (
+        Path(__file__).resolve().parents[2] / "automation/TestResults/Reports" / current.name
+    )
+    if current.exists():
+        return current
+    if (
+        settings.automation_project_path.resolve().parent
+        == previous_checkout.parents[2] / "frameworks/repository"
+    ):
+        if previous_checkout.is_file():
+            return previous_checkout
+    return legacy if legacy.is_file() else current
 
 
 def _redact(value: object, secrets: list[str]) -> object:

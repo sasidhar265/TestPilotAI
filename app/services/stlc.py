@@ -13,9 +13,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
 
-from app.audit_integrity import append_event, initialize_audit, verify_audit
-from app.automation_layout import validate_layout_paths
-from app.stlc_models import (
+from app.schemas.stlc_models import (
     AttemptInput,
     BaselineInput,
     CycleInput,
@@ -27,6 +25,8 @@ from app.stlc_models import (
     ReviewInput,
     SuiteVersionInput,
 )
+from app.utils.audit_integrity import append_event, initialize_audit, verify_audit
+from automation.generators.automation_layout import validate_layout_paths
 
 
 class LifecycleError(ValueError):

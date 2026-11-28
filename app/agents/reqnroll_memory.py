@@ -8,9 +8,10 @@ from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from app.memory import OrganizationalMemory
-from app.models import TestSuite
-from app.protected_memory import MemoryProtection
+from app.repositories.memory import OrganizationalMemory
+from app.repositories.protected_memory import MemoryProtection
+from app.schemas.models import TestSuite
+from automation import TEMPLATE_DIRECTORY
 
 if TYPE_CHECKING:
     from app.agents.reqnroll_step_definition_agent import StepDefinitionArtifact
@@ -45,7 +46,7 @@ class ReqnRollMemory:
                 for case in suite.test_cases
             }
         )
-        templates = Path(__file__).resolve().parents[1] / "templates" / "reqnroll"
+        templates = TEMPLATE_DIRECTORY / "reqnroll"
         scope = _digest(
             {
                 "version": 1,

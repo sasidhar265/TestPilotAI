@@ -1,11 +1,14 @@
 # Quality Lifecycle Studio C# BDD automation
 
+The repository BDD project lives in `frameworks/repository/`. Paths such as `Features/` and
+`Input/` below are relative to that project directory.
+
 `Features/JiraStories.feature` verifies story publication rejects missing approval,
 unknown or duplicate selections, and blank reviewers before contacting Jira. It uses
 the shared Workflow HttpClient service, request builder, bindings and Input/Workflow.Json.
 Run it with `--filter FullyQualifiedName~JiraStoryApprovalBoundary` against a local test app.
 These rejection scenarios never create Jira issues. Jira creation payloads and partial
-failures are covered with mocked HTTP responses in `tests/test_jira_stories.py`; actual
+failures are covered with mocked HTTP responses in `tests/integration/test_jira_stories.py`; actual
 Jira creation requires a configured test project and has not been verified by these tests.
 
 Native JMeter/SQL/Oracle script-pack API coverage is in `Features/ScriptPacks.feature`, with
@@ -21,14 +24,14 @@ Start the app, then run the API and security scenarios:
 ```bash
 QUALITY_LIFECYCLE_BASE_URL=http://127.0.0.1:8000 \
 API_AUTH_TOKEN="$API_AUTH_TOKEN" \
-dotnet test automation/QualityLifecycle.Automation.csproj --filter "TestCategory=api|TestCategory=security"
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj --filter "TestCategory=api|TestCategory=security"
 ```
 
 Install the Playwright browser once before UI runs:
 
 ```bash
-pwsh automation/bin/Debug/net8.0/playwright.ps1 install chromium
-dotnet test automation/QualityLifecycle.Automation.csproj --filter TestCategory=ui
+pwsh automation/frameworks/repository/bin/Debug/net8.0/playwright.ps1 install chromium
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj --filter TestCategory=ui
 ```
 
 `QUALITY_LIFECYCLE_BASE_URL` defaults to `http://127.0.0.1:8000`. Security scenarios require authenticated access to be configured. The in-app runner uses
@@ -47,7 +50,7 @@ The project includes the native [Allure Reqnroll adapter](https://allurereport.o
 Install Java and Allure **2** CLI with `--single-file` support on the application host, then run:
 
 ```bash
-dotnet restore automation/QualityLifecycle.Automation.csproj
+dotnet restore automation/frameworks/repository/QualityLifecycle.Automation.csproj
 ```
 
 Open **Progress & execution → Run BDD tests**. The runner executes only this project and collects
@@ -75,8 +78,8 @@ Authentication prerequisites and assertions remain those defined by the existing
 
 The project now uses `Reqnroll`, `Features`, `StepDefinitions`, `Hooks`, `TestContext`,
 `Services`, `Builders`, `Models`, `Utilities`, `TestResults/Reports`, and `Input` as sibling
-folders. `Reqnroll/Repository.runsettings` configures TRX output. The project remains at
-`automation/QualityLifecycle.Automation.csproj`, so existing build and CI entry points work.
+folders. `Reqnroll/Repository.runsettings` configures TRX output. The project lives at
+`automation/frameworks/repository/QualityLifecycle.Automation.csproj`. The solution and CI reference this path.
 
 `WorkspaceStepDefinition.cs` delegates transport/browser work to services and request
 construction to the builder/model. `Hooks/Hooks.cs` disposes scenario resources.
@@ -85,11 +88,11 @@ construction to the builder/model. `Hooks/Hooks.cs` disposes scenario resources.
 Run with:
 
 ```bash
-dotnet test automation/QualityLifecycle.Automation.csproj --results-directory automation/TestResults/Reports
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj --results-directory automation/frameworks/repository/TestResults/Reports
 ```
 
 Live workspace Allure HTML reports now also go into
-`automation/TestResults/Reports`; old report links still resolve to the earlier storage location.
+`automation/frameworks/repository/TestResults/Reports`; old report links still resolve to the earlier storage location.
 Persist this directory on deployed hosts to retain new reports across redeployments.
 
 ## Approved quotation payload builder
@@ -139,7 +142,7 @@ not introduce a finance request contract. These checks do not call AI providers.
 Run against a separately started application with:
 
 ```bash
-dotnet test automation/QualityLifecycle.Automation.csproj --filter FullyQualifiedName~CodeGeneration
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj --filter FullyQualifiedName~CodeGeneration
 ```
 
 This verifies the code-generation API boundary. Execute the returned pack separately to verify
@@ -198,7 +201,7 @@ is a synthetic lookup value: access must be rejected by middleware before report
 Run the full configured pack normally; for the affected security/API regression subset:
 
 ```sh
-dotnet test automation/QualityLifecycle.Automation.csproj --filter 'FullyQualifiedName~GuestPreviewConfidentiality|FullyQualifiedName~QualityLifecycleStudioSecurityControls|FullyQualifiedName~QualityLifecycleStudioAPI'
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj --filter 'FullyQualifiedName~GuestPreviewConfidentiality|FullyQualifiedName~QualityLifecycleStudioSecurityControls|FullyQualifiedName~QualityLifecycleStudioAPI'
 ```
 
 These tests do not call AI providers and do not validate generated quotation suites.
@@ -244,10 +247,10 @@ Run against a dedicated configured test application with API authentication enab
 ```bash
 QUALITY_LIFECYCLE_BASE_URL=http://127.0.0.1:8001 \
 API_AUTH_TOKEN="$API_AUTH_TOKEN" \
-dotnet test automation/QualityLifecycle.Automation.csproj \
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj \
   --filter FullyQualifiedName~KnowledgeAgentLifecycle \
   --logger "trx;LogFileName=knowledge-agents.trx" \
-  --results-directory automation/TestResults/Reports/knowledge-agents
+  --results-directory automation/frameworks/repository/TestResults/Reports/knowledge-agents
 ```
 
 The scenarios create fixture knowledge definitions, then withdraw and delete only their
@@ -277,10 +280,10 @@ the updated Python assertions.
 Run all affected contracts against a dedicated configured application:
 
 ```bash
-dotnet test automation/QualityLifecycle.Automation.csproj \
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj \
   --filter 'FullyQualifiedName~KnowledgeAgentLifecycle|FullyQualifiedName~DomainProfileConfiguration|FullyQualifiedName~PerformanceAndDatabaseScriptPacks|FullyQualifiedName~WorkspacePresentationContracts' \
   --logger "trx;LogFileName=knowledge-agents.trx" \
-  --results-directory automation/TestResults/Reports/knowledge-agents
+  --results-directory automation/frameworks/repository/TestResults/Reports/knowledge-agents
 ```
 
 Set `QUALITY_LIFECYCLE_BASE_URL` and `API_AUTH_TOKEN` as above. These runs exercise
@@ -299,7 +302,7 @@ request builder and service use HttpClient. Existing website-inspection scenario
 Run against a separately configured local app:
 
 ```sh
-QUALITY_LIFECYCLE_BASE_URL=http://127.0.0.1:8001 dotnet test automation/QualityLifecycle.Automation.csproj --filter 'FullyQualifiedName~DirectWebsiteFrameworkRequests|FullyQualifiedName~PublicWebsiteInspectionForUITestDesign' --results-directory automation/TestResults/Reports
+QUALITY_LIFECYCLE_BASE_URL=http://127.0.0.1:8001 dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj --filter 'FullyQualifiedName~DirectWebsiteFrameworkRequests|FullyQualifiedName~PublicWebsiteInspectionForUITestDesign' --results-directory automation/frameworks/repository/TestResults/Reports
 ```
 
 This verifies the application API. Generated Selenium packs must also be executed separately

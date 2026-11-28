@@ -5,7 +5,7 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "automation", "automation", "{BE4A8008-4A00-8C08-26C2-BD576741EBBE}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QualityLifecycle.Automation", "automation\QualityLifecycle.Automation.csproj", "{458BA89D-A07B-4F6E-AB00-FE91F1FD4AEC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QualityLifecycle.Automation", "automation\frameworks\repository\QualityLifecycle.Automation.csproj", "{458BA89D-A07B-4F6E-AB00-FE91F1FD4AEC}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

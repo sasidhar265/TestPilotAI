@@ -1,15 +1,15 @@
 # Testing strategy
 
-| Layer                         | Entry point                                                                                                  | Evidence                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Python contracts and services | `python -m pytest --cov=app`                                                                                 | Counts and branch coverage, temporary stores and mocked providers                                               |
-| Static and package            | `make format-check lint type audit`                                                                          | Linters, advisory scan and clean wheel regression                                                               |
-| Repository BDD                | `dotnet test automation/QualityLifecycle.Automation.csproj` with explicit local settings                     | ReqnRoll discovery plus isolated TRX and optional Allure                                                        |
-| Generated API                 | `RUN_CSHARP_TESTS=1 python -m pytest tests/test_automation_layout.py tests/test_reqnroll_implementations.py` | Generated project runs against a disposable HTTP fixture. A separate harness checks generated binding behavior. |
-| Browser                       | `RUN_BROWSER_TESTS=1 python -m pytest`                                                                       | Opt-in application browser matrix with local fixtures                                                           |
-| Mobile web bundle             | `npm ci`, `npm test`, `npm run build -- --development` inside `mobile/`                                      | Lockfile restore, Node tests and packaged assets                                                                |
-| Mobile browser                | `npm run test:ui` inside `mobile/`                                                                           | Playwright against the disposable local backend                                                                 |
-| Native                        | See [mobile testing](mobile-testing.md)                                                                      | Android and iOS builds, signing and device checks are separate                                                  |
+| Layer                         | Entry point                                                                                                                    | Evidence                                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Python contracts and services | `python -m pytest --cov=app`                                                                                                   | Counts and branch coverage, temporary stores and mocked providers                                               |
+| Static and package            | `make format-check lint type audit`                                                                                            | Linters, advisory scan and clean wheel regression                                                               |
+| Repository BDD                | `dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj` with explicit local settings                 | ReqnRoll discovery plus isolated TRX and optional Allure                                                        |
+| Generated API                 | `RUN_CSHARP_TESTS=1 python -m pytest tests/contract/test_automation_layout.py tests/contract/test_reqnroll_implementations.py` | Generated project runs against a disposable HTTP fixture. A separate harness checks generated binding behavior. |
+| Browser                       | `RUN_BROWSER_TESTS=1 python -m pytest`                                                                                         | Opt-in application browser matrix with local fixtures                                                           |
+| Mobile web bundle             | `npm ci`, `npm test`, `npm run build -- --development` inside `mobile/`                                                        | Lockfile restore, Node tests and packaged assets                                                                |
+| Mobile browser                | `npm run test:ui` inside `mobile/`                                                                                             | Playwright against the disposable local backend                                                                 |
+| Native                        | See [mobile testing](mobile-testing.md)                                                                                        | Android and iOS builds, signing and device checks are separate                                                  |
 
 Install Python dev dependencies and .NET 8 before generated C# validation. Use
 [repository automation instructions](../automation/README.md) for auth and browser prerequisites.
@@ -23,8 +23,8 @@ unavailable. With those settings and Playwright Chromium installed, this filter 
 repository, UI and invalid-target scenarios exercised in the audit.
 
 ```bash
-dotnet test automation/QualityLifecycle.Automation.csproj --list-tests
-dotnet test automation/QualityLifecycle.Automation.csproj \
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj --list-tests
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj \
   --filter 'FullyQualifiedName!~UnderstandTheRequestedTaskOutcome&FullyQualifiedName!~TC_WEB_001&FullyQualifiedName!~TC_FRAMEWORK_001' \
   --results-directory /tmp/testpilot-repository-bdd --logger 'trx;LogFileName=repository.trx'
 ```

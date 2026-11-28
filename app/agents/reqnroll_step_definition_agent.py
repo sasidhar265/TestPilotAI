@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.agent_instructions import load_agent_section, step_definition_agent_instructions
+from app.agents.agent_instructions import load_agent_section, step_definition_agent_instructions
 from app.agents.artifact_runner import ArtifactGenerationRunner
 from app.agents.implementation_approval import (
     implementation_approval_policy,
@@ -20,12 +20,12 @@ from app.agents.reqnroll_memory import ReqnRollMemory
 from app.agents.reqnroll_validation import IncompleteImplementationError, implementation_findings
 from app.agents.runner import CopilotGenerationError, StructuredAgentDefinition
 from app.agents.test_case_validator import ValidationReport
-from app.automation_layout import layout_instructions, validate_layout
-from app.automation_pack import csharp_assets
-from app.config import Settings
-from app.knowledge_agents import published_context
-from app.models import ExecutionMode, LlmModel, TestSuite
-from app.quotation_contract import quotation_feature, quotation_sources
+from app.core.config import Settings
+from app.schemas.models import ExecutionMode, LlmModel, TestSuite
+from app.services.knowledge_agents import published_context
+from automation.generators.automation_layout import layout_instructions, validate_layout
+from automation.generators.automation_pack import csharp_assets
+from automation.generators.quotation_contract import quotation_feature, quotation_sources
 
 logger = logging.getLogger(__name__)
 _GHERKIN_STEP = re.compile(r"^\s*(Given|When|Then|And|But)\s+(.+?)\s*$")

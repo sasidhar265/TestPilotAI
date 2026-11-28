@@ -71,7 +71,7 @@ runtime. Do not use RestSharp, Flurl, WebClient/WebRequest, or Playwright API re
 for C# API handling. Playwright remains available for browser UI automation.
 
 For quotation/finance endpoint requests, the user-approved payload is
-`app/templates/framework/QuotationRequest.Json`, exported as `Input/QuotationRequest.Json`.
+`automation/templates/framework/QuotationRequest.Json`, exported as `Input/QuotationRequest.Json`.
 It overrides older BRD request-shape examples and generated/cached assumptions. Preserve the exact
 Outlet/Finance/Vehicle/Parameters fields and spelling, including `Outlet.code` and
 `Vehicle.VehicleRegstrationDate`. Never append customer, eligibility, maintenance, oracle or

@@ -17,6 +17,6 @@ Preparing or reviewing an artifact does not authorize Jira publication, executio
 or any other external mutation; use the existing user action and server checks for that operation.
 Do not add new confirmation steps to ordinary generation beyond the application's actual workflow.
 
-Enforcement: role capabilities and API authorization live in `app/roles.py` and `app/role_access.py`;
+Enforcement: role capabilities and API authorization live in `app/core/roles.py` and `app/api/role_access.py`;
 handoff validation, knowledge revision checks and acceptance services remain the executable owners.
 These instructions do not change which roles may call an endpoint.
