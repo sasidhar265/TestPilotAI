@@ -294,6 +294,7 @@ async def test_browser_only_auth_is_forwarded_as_redacted_session(tmp_path, monk
         _env_file=None,
         api_auth_token="",
         app_username="bdd-user",
+        browser_login_required=True,
         app_password="local-verification-password",
         session_secret="s" * 32,
         user_database_path=tmp_path / "users.db",

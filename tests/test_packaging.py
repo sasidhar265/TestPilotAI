@@ -50,6 +50,8 @@ def test_clean_docker_context_builds_only_application_package(tmp_path):
         "app/templates/framework/run.py",
         "app/static/index.html",
         "app/static/api-docs.html",
+        "app/static/auto-finance-uk.pdf",
+        "app/static/favicon.svg",
         "app/static/scripts/api-docs.js",
         "app/static/vendor/swagger-ui/swagger-ui-bundle.js",
         "app/static/vendor/swagger-ui/swagger-ui.css",

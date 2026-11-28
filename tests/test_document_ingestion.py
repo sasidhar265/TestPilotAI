@@ -35,6 +35,17 @@ def test_extracts_image_text_through_injected_local_ocr() -> None:
     assert result.text == "User can log in\nsafely"
 
 
+def test_ocr_rejects_an_unsupported_image_format_with_a_supported_extension() -> None:
+    content = BytesIO()
+    Image.new("RGB", (20, 20)).save(content, format="GIF")
+
+    def unexpected_ocr(image: object) -> str:
+        pytest.fail("Unsupported image data reached OCR")
+
+    with pytest.raises(DocumentIngestionError, match="Could not read"):
+        DocumentIngestionService(ocr=unexpected_ocr).extract("story.png", content.getvalue())
+
+
 @pytest.mark.parametrize("filename", ["story.doc", "story.xls", "story.txt", "story.exe"])
 def test_rejects_unsupported_formats(filename: str) -> None:
     with pytest.raises(DocumentIngestionError, match="Unsupported file type"):

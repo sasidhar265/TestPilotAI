@@ -54,8 +54,8 @@ class Appearance(BaseModel):
             decoded = base64.b64decode(data, validate=True)
             if len(decoded) > MAX_LOGO_BYTES:
                 raise ValueError("Logo must be no larger than 500 KB")
-            with Image.open(io.BytesIO(decoded)) as image:
-                if image.format != formats[header] or max(image.size) > 2048:
+            with Image.open(io.BytesIO(decoded), formats=[formats[header]]) as image:
+                if max(image.size) > 2048:
                     raise ValueError("Logo dimensions must not exceed 2048 pixels")
                 image.verify()
         except (

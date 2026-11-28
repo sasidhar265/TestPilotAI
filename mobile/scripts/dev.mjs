@@ -2,7 +2,7 @@ import http from "node:http";
 import https from "node:https";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { buildMobile, root, pageRoutes } from "./build.mjs";
+import { buildMobile, root, pageRoutes, workspacePaths } from "./build.mjs";
 import { buildSettings } from "./config.mjs";
 
 const settings = buildSettings(["--development", ...process.argv.slice(2)]);
@@ -46,9 +46,7 @@ http
       const pathname = decodeURIComponent(url.pathname);
       const file =
         pageRoutes[pathname] ||
-        (["/", "/project-dashboard", "/progress", "/quality-lifecycle"].includes(pathname)
-          ? "index.html"
-          : pathname.replace(/^\/+/, ""));
+        (workspacePaths.includes(pathname) ? "index.html" : pathname.replace(/^\/+/, ""));
       const target = path.resolve(root, "dist", file);
       if (!target.startsWith(path.join(root, "dist") + path.sep) || !(await stat(target)).isFile())
         throw new Error("Not found");

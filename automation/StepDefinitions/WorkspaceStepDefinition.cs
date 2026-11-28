@@ -69,8 +69,7 @@ public sealed class WorkspaceStepDefinition
             "Configure API_AUTH_TOKEN or an authenticated API_SESSION_COOKIE for the security feature.");
 
     [Then("the page title contains {string}")]
-    public async Task AssertTitle(string value) =>
-        Assert.That(await context.Browser.Page!.TitleAsync(), Does.Contain(value));
+    public Task AssertTitle(string value) => context.Browser.AssertTitleAsync(value);
 
     [Then("the generation form is visible")]
     public async Task AssertGenerationForm() =>
@@ -81,10 +80,8 @@ public sealed class WorkspaceStepDefinition
         Assert.That(await context.Browser.Page!.Locator("#generate").IsDisabledAsync(), Is.True);
 
     [Then("the generation target includes {string}")]
-    public async Task AssertGenerationTarget(string value) =>
-        Assert.That(await context.Browser.Page!.Locator("#output-target").TextContentAsync(), Does.Contain(value));
+    public Task AssertGenerationTarget(string value) => context.Browser.AssertOutputOptionAsync(value);
 
     [Then("the model selector is visible")]
-    public async Task AssertModelSelector() =>
-        Assert.That(await context.Browser.Page!.Locator("#llm-model").IsVisibleAsync(), Is.True);
+    public Task AssertModelSelector() => context.Browser.AssertModelSelectorAsync();
 }

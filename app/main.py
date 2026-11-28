@@ -16,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.agent_runtime import AgentEvent
 from app.agents import TestStorageAgent
-from app.agents.automation_execution_agent import AutomationExecutionAgent, AutomationExecutionError
+from app.agents.automation_execution_agent import AutomationExecutionAgent
 from app.agents.business_analyst import BusinessAnalystAgent
 from app.agents.context_converter_agent import ContextConversionError, ContextConverterAgent
 from app.agents.lifecycle_agents import (
@@ -58,6 +58,7 @@ from app.auth import (
     valid_session,
 )
 from app.automation_layout import validate_layout
+from app.automation_routes import router as automation_router
 from app.config import Settings, get_settings
 from app.dependencies import (
     get_multi_agent_pipeline,
@@ -76,8 +77,6 @@ from app.memory_lifecycle import memory_lifespan
 from app.models import (
     AcceptanceReceipt,
     AcceptSuiteRequest,
-    AutomationRunReport,
-    AutomationRunRequest,
     BusinessRule,
     BusinessRuleDocumentResult,
     DefectDraft,
@@ -172,6 +171,7 @@ app.include_router(user_router)
 app.include_router(workspace_router)
 app.include_router(stlc_router)
 app.include_router(workflow_router)
+app.include_router(automation_router)
 app.include_router(script_pack_router)
 app.include_router(finance_router)
 
@@ -725,68 +725,6 @@ async def summarize_execution(
         return summary
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
-
-
-_automation_run_lock = asyncio.Lock()
-
-
-@app.post("/api/automation/run", response_model=AutomationRunReport)
-async def run_automation(
-    request: AutomationRunRequest,
-    settings: Settings = Depends(get_settings),
-) -> AutomationRunReport:
-    if _automation_run_lock.locked():
-        raise HTTPException(409, "A repository BDD run is already in progress")
-    async with _automation_run_lock:
-        return await _run_automation(request, settings)
-
-
-async def _run_automation(
-    request: AutomationRunRequest, settings: Settings, scope: str = "repository-checks"
-) -> AutomationRunReport:
-    """Run only the repository-approved C# BDD automation project."""
-    dashboard = DashboardStore(settings.organizational_memory_path)
-    run_id = dashboard.start(scope.replace("-", "_"))
-    request_id = request_id_context.get()
-    lifecycle_events.start(request_id)
-    generation_cancellations.register(request_id, "repository_bdd_execution")
-    final_status = "error"
-    final_details: dict[str, object] = {"results_available": False}
-    final_summary = "Automation execution ended unexpectedly; inspect server logs."
-    try:
-        report = await AutomationExecutionAgent(settings).run(request)
-        report = report.model_copy(update={"execution_scope": scope})
-        final_status = report.status
-        final_details = report.model_dump()
-        final_summary = (
-            f"Automation run {report.status}: {report.passed} passed, "
-            f"{report.failed} failed, {report.skipped} skipped."
-        )
-        return report
-    except AutomationExecutionError as error:
-        final_details = {
-            "error": str(error),
-            "output": error.output,
-            "results_available": False,
-        }
-        final_summary = str(error)
-        raise HTTPException(status_code=422, detail=str(error)) from error
-    except asyncio.CancelledError as error:
-        final_status = "cancelled"
-        final_details = {
-            "error": "BDD execution cancelled by the user.",
-            "results_available": False,
-        }
-        final_summary = "BDD execution cancelled; runner processes stopped."
-        raise HTTPException(499, "BDD execution cancelled.") from error
-    finally:
-        # Persist only after the terminal event exists, so history and live activity agree.
-        publish_lifecycle_event(
-            "Automation Execution Agent", "run_csharp_bdd_suite", final_status, final_summary
-        )
-        dashboard.finish(run_id, final_status, final_details)
-        generation_cancellations.unregister(request_id)
-        lifecycle_events.complete(request_id)
 
 
 @app.post("/api/defects", response_model=list[DefectDraft])

@@ -44,6 +44,20 @@ public sealed class BrowserService : IAsyncDisposable
         }
     }
 
+    public Task AssertTitleAsync(string title) =>
+        Assertions.Expect(Page!).ToHaveTitleAsync(new System.Text.RegularExpressions.Regex(
+            System.Text.RegularExpressions.Regex.Escape(title)));
+
+    public Task AssertOutputOptionAsync(string label) =>
+        Assertions.Expect(Page!.Locator("#output-target").GetByText(label, new()
+        {
+            Exact = true
+        }))
+            .ToHaveCountAsync(1);
+
+    public Task AssertModelSelectorAsync() =>
+        Assertions.Expect(Page!.Locator("#llm-model")).ToBeVisibleAsync();
+
     public async ValueTask DisposeAsync()
     {
         if (browser is not null)

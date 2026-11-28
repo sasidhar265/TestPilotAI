@@ -152,7 +152,7 @@ def test_history_and_report_download_endpoints(tmp_path):
 
 @pytest.mark.asyncio
 async def test_run_endpoint_records_failures_without_inventing_counts(tmp_path, monkeypatch):
-    from app import main
+    from app import automation_routes
     from app.agents.automation_execution_agent import AutomationExecutionError
     from app.models import AutomationRunRequest
 
@@ -162,12 +162,12 @@ async def test_run_endpoint_records_failures_without_inventing_counts(tmp_path, 
         automation_project_path=tmp_path / "automation" / "Tests.csproj",
     )
     monkeypatch.setattr(
-        main.AutomationExecutionAgent,
+        automation_routes.AutomationExecutionAgent,
         "run",
         AsyncMock(side_effect=AutomationExecutionError("Runner unavailable")),
     )
-    with pytest.raises(main.HTTPException):
-        await main.run_automation(AutomationRunRequest(), settings)
+    with pytest.raises(automation_routes.HTTPException):
+        await automation_routes.run_automation(AutomationRunRequest(), settings)
     record = DashboardStore(settings.organizational_memory_path).snapshot("repository_checks")[
         "history"
     ][0]
@@ -178,7 +178,7 @@ async def test_run_endpoint_records_failures_without_inventing_counts(tmp_path, 
 
 @pytest.mark.asyncio
 async def test_run_endpoint_rejects_overlapping_runs(tmp_path):
-    from app import main
+    from app import automation_routes
     from app.models import AutomationRunRequest
 
     settings = Settings(
@@ -186,9 +186,9 @@ async def test_run_endpoint_rejects_overlapping_runs(tmp_path):
         organizational_memory_path=tmp_path / "memory.db",
         automation_project_path=tmp_path / "automation" / "Tests.csproj",
     )
-    async with main._automation_run_lock:
-        with pytest.raises(main.HTTPException) as error:
-            await main.run_automation(AutomationRunRequest(), settings)
+    async with automation_routes._automation_run_lock:
+        with pytest.raises(automation_routes.HTTPException) as error:
+            await automation_routes.run_automation(AutomationRunRequest(), settings)
     assert error.value.status_code == 409
 
 

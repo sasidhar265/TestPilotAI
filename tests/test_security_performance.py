@@ -94,6 +94,7 @@ def test_expired_or_tampered_browser_session_cannot_be_reused() -> None:
     settings = Settings(
         _env_file=None,
         app_username="qa.user",
+        browser_login_required=True,
         app_password=SecretStr("a-secure-password"),
         session_secret=SecretStr("s" * 32),
     )
@@ -111,7 +112,7 @@ def test_resource_limits_reject_unbounded_generation_configuration() -> None:
 
 
 @pytest.mark.asyncio
-async def test_model_access_checks_run_concurrently() -> None:
+async def test_model_access_checks_run_concurrently(monkeypatch) -> None:
     started: set[str] = set()
     release = asyncio.Event()
 
@@ -122,12 +123,12 @@ async def test_model_access_checks_run_concurrently() -> None:
         await asyncio.wait_for(release.wait(), timeout=0.2)
         return model_access._access_result(model, model, model == "gemini", "checked", "ready")
 
-    original = model_access.inspect_model_access
-    model_access.inspect_model_access = check
-    try:
-        result = await model_access.available_model_options(Settings(_env_file=None))
-    finally:
-        model_access.inspect_model_access = original
+    async def empty_inventory(settings: Settings) -> list[dict[str, object]]:
+        return []
+
+    monkeypatch.setattr(model_access, "inspect_model_access", check)
+    monkeypatch.setattr(model_access, "_inspect_copilot_inventory", empty_inventory)
+    result = await model_access.available_model_options(Settings(_env_file=None))
 
     assert {"openai", "gemini", "codex"}.issubset(started)
     assert [option["model"] for option in result] == ["auto-fallback", "gemini"]

@@ -14,5 +14,5 @@ Feature: Quality Lifecycle Studio workspace
   Scenario: TC-UI-002 - Display the Automation option and model selector
     Given the Quality Lifecycle Studio is available
     When I open the workspace in a browser
-    Then the generation target includes "Automation"
+    Then the generation target includes "Automated tests (BDD / Gherkin)"
     And the model selector is visible

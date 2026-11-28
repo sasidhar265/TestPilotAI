@@ -5,11 +5,23 @@ import { build } from "esbuild";
 import { buildSettings, capacitorConfig } from "./config.mjs";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
+export const workspacePaths = [
+  "/",
+  "/project-dashboard",
+  "/progress",
+  "/quality-lifecycle",
+  "/products",
+  "/auto-finance-guide",
+  "/usage",
+];
 export const pageRoutes = {
   "/login": "login.html",
+  "/agent-information": "agent-information.html",
   "/documentation": "documentation.html",
   "/user-guide": "user-guide.html",
   "/knowledge": "knowledge.html",
+  "/knowledge-agents": "knowledge-agents.html",
+  "/settings": "settings.html",
   "/logs": "logs.html",
   "/docs": "api-docs.html",
   "/admin/users": "users.html",
@@ -54,6 +66,7 @@ export async function buildMobile(settings) {
       __MOBILE_SETTINGS__: JSON.stringify(settings),
       __MOBILE_PAGES__: JSON.stringify(pages),
       __MOBILE_ROUTES__: JSON.stringify(pageRoutes),
+      __MOBILE_WORKSPACE_PATHS__: JSON.stringify(workspacePaths),
     },
   });
   await writeFile(

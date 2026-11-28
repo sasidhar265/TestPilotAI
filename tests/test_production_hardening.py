@@ -83,6 +83,7 @@ def test_api_authentication_is_enforced_when_configured() -> None:
 
 def test_browser_login_redirects_pages_and_authorizes_api_with_signed_cookie() -> None:
     settings = Settings(
+        browser_login_required=True,
         app_username="qa.user",
         app_password="a-secure-password",
         session_secret="s" * 32,
@@ -111,6 +112,7 @@ def test_browser_login_redirects_pages_and_authorizes_api_with_signed_cookie() -
 
 def test_tampered_browser_session_is_rejected() -> None:
     settings = Settings(
+        browser_login_required=True,
         app_username="qa.user",
         app_password="a-secure-password",
         session_secret="s" * 32,
@@ -123,6 +125,7 @@ def test_tampered_browser_session_is_rejected() -> None:
 
 def test_login_endpoint_sets_http_only_same_site_session(monkeypatch) -> None:
     settings = Settings(
+        browser_login_required=True,
         app_username="qa.user",
         app_password="a-secure-password",
         session_secret="s" * 32,

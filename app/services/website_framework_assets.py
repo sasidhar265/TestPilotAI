@@ -151,7 +151,8 @@ def page_assets(inspection: WebsiteInspection) -> tuple[dict[str, str], list[dic
                 "regression", page_id, "heading", heading, f"{name}: heading {heading} is displayed"
             )
         destinations: set[str] = set()
-        actions, action_methods = [], []
+        actions: list[str] = []
+        action_methods: list[str] = []
         for link in page.links:
             destination = link["url"]
             target = targets.get(destination)

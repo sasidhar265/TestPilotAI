@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from app import main
+from app import automation_routes
 from app.agents.automation_execution_agent import AutomationExecutionError
 from app.config import Settings
 from app.models import AutomationRunReport, AutomationRunRequest
@@ -22,7 +22,7 @@ async def test_execution_record_retains_terminal_event(tmp_path, monkeypatch, st
     token = request_id_context.set(request_id)
 
     async def run(_):
-        main.publish_lifecycle_event(
+        automation_routes.publish_lifecycle_event(
             "Automation Execution Agent", "run_csharp_bdd_suite", "running", "Runner started"
         )
         if status == "error":
@@ -42,16 +42,18 @@ async def test_execution_record_retains_terminal_event(tmp_path, monkeypatch, st
             output="Run finished",
         )
 
-    monkeypatch.setattr(main.AutomationExecutionAgent, "run", AsyncMock(side_effect=run))
+    monkeypatch.setattr(
+        automation_routes.AutomationExecutionAgent, "run", AsyncMock(side_effect=run)
+    )
     try:
         if status in {"error", "cancelled"}:
-            with pytest.raises(main.HTTPException):
-                await main._run_automation(AutomationRunRequest(), settings)
+            with pytest.raises(automation_routes.HTTPException):
+                await automation_routes._run_automation(AutomationRunRequest(), settings)
         elif status == "unexpected":
             with pytest.raises(RuntimeError):
-                await main._run_automation(AutomationRunRequest(), settings)
+                await automation_routes._run_automation(AutomationRunRequest(), settings)
         else:
-            await main._run_automation(AutomationRunRequest(), settings)
+            await automation_routes._run_automation(AutomationRunRequest(), settings)
         snapshot = DashboardStore(settings.organizational_memory_path).snapshot("repository_checks")
         assert snapshot["active"] == []
         assert len(snapshot["history"]) == 1

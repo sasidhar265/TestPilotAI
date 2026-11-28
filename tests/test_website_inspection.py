@@ -1,6 +1,7 @@
 """Public target isolation, bounded discovery and verified workflow source handoff."""
 
 import socket
+from gzip import compress
 from unittest.mock import AsyncMock
 
 import httpx
@@ -80,6 +81,14 @@ async def test_connections_are_pinned_and_redirects_revalidated(monkeypatch):
         (httpx.Response(200, headers={"content-type": "application/json"}, content=b"{}"), "HTML"),
         (httpx.Response(401), "HTTP 401"),
         (
+            httpx.Response(
+                200,
+                headers={"content-type": "text/html", "content-encoding": "gzip"},
+                content=compress(b"<html></html>"),
+            ),
+            "uncompressed HTML",
+        ),
+        (
             httpx.Response(200, headers={"content-type": "text/html"}, content=b"a" * 750001),
             "750 KB",
         ),
@@ -130,6 +139,12 @@ async def test_discovery_stays_on_site_and_preserves_evidence(monkeypatch, tmp_p
     request.website_source_text = "forged"
     report = await RequirementsValidationAgent(settings).assess(request)
     assert report.status == "blocked"
+
+
+def test_parser_treats_a_valueless_input_type_as_optional():
+    parser = website.PageParser("https://example.com/")
+    parser.feed('<input type id="search"><input type="hidden" id="private">')
+    assert [control["id"] for control in parser.page().controls] == ["search"]
 
 
 def test_api_inspection_and_validation(monkeypatch):

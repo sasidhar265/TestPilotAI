@@ -13,6 +13,7 @@ def create_app():
         runtime_config_path=None,
         environment="development",
         user_secrets_enabled=False,
+        browser_login_required=True,
         app_username="ui.admin",
         app_password="Isolated-ui-password-123!",
         session_secret="isolated-browser-session-secret-1234567890",
@@ -28,8 +29,10 @@ def create_app():
         gemini_api_key="",
         copilot_github_token="",
     )
+
     def isolated_settings():
         from app.domain_profiles import effective_settings
+
         return effective_settings(configuration)
 
     app.config.get_settings = isolated_settings

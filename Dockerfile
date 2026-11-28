@@ -25,9 +25,12 @@ COPY app ./app
 COPY workspace ./workspace
 COPY .github/agents ./.github/agents
 COPY .github/agent-profiles ./.github/agent-profiles
+COPY .github/skills ./.github/skills
+COPY .github/guardrails ./.github/guardrails
 RUN python -m pip install . \
     && python -m pip check \
-    && python -c "from cryptography.fernet import Fernet, InvalidToken; import app.protected_memory"
+    && python -c "from cryptography.fernet import Fernet, InvalidToken; import app.protected_memory" \
+    && python -c "from app.agent_instructions import AGENT_FILES, load_agent_instructions, with_runtime_guardrails; [load_agent_instructions(agent) for agent in AGENT_FILES]; with_runtime_guardrails('')"
 
 COPY automation ./automation
 # Restore and build during deployment; unchanged runtime tests reuse these binaries.

@@ -14,6 +14,7 @@ def account_app(tmp_path):
     settings = Settings(
         _env_file=None,
         app_username="owner",
+        browser_login_required=True,
         app_password=SecretStr("initial-admin-password"),
         session_secret=SecretStr("s" * 32),
         user_database_path=tmp_path / "users.db",

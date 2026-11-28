@@ -2,6 +2,9 @@
 
 Automobile finance test design from quotation requirements to reviewed execution evidence.
 
+See the [architecture](docs/architecture.md), [testing strategy](docs/testing-strategy.md),
+and [architecture audit](docs/architecture-audit.md) for contributor and operator guidance.
+
 Android and iOS projects are available in [`mobile/`](mobile/README.md), including
 a local browser preview, emulator/simulator instructions and automated mobile UI
 checks. The mobile apps connect to this FastAPI backend; AI and automation execution

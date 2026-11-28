@@ -2,8 +2,10 @@
 
 1. Create a focused branch and keep changes scoped to one concern.
 2. Preserve typed Pydantic boundaries and dependency injection for external systems.
-3. Keep GitHub Copilot as the only AI runtime; the registry must remain fail closed.
-4. Mock Copilot and Jira in automated tests. CI must never consume AI requests.
+3. Preserve the mandatory provider model assignments and explicit fallback rules. See the
+   [model policy](.github/agents/model-policy.md).
+4. Mock AI providers and Jira in automated tests. Developer secrets and production targets
+   must stay outside automated test runs.
 5. Run `make quality`. It enforces formatting, linting, type safety, tests, branch coverage, and
    import compilation.
 6. Document configuration, operational, or architectural changes.
@@ -36,3 +38,7 @@ Gherkin uses two spaces for scenario headings, four for steps, and aligned Examp
 Preserve approved input values when formatting JSON. Upstream vendor distributions, generated
 build output, runtime data, and binary documents retain their original formatting. Their
 exclusions are recorded in `.gitignore` and `.prettierignore`.
+
+See the [testing strategy](docs/testing-strategy.md) for isolated targets and generated-pack evidence.
+Changes to API automation must follow [AGENTS.md](AGENTS.md) and the
+[automation standards](workspace/automation-standards.md).

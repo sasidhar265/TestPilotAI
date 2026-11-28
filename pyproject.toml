@@ -100,6 +100,8 @@ app = [
   "templates/website_framework/**/*",
   "templates/website_framework/*",
   "static/*.html",
+  "static/*.pdf",
+  "static/*.svg",
   "static/scripts/*.js",
   "static/styles/*.css",
   "static/vendor/swagger-ui/*",

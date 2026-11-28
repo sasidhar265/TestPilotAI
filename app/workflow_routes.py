@@ -18,6 +18,7 @@ from app.agents.requirements_validation import RequirementsReport, RequirementsV
 from app.agents.runner import CopilotGenerationError
 from app.agents.test_case_validator import TestCaseValidatorAgent
 from app.agents.workflow_agent import WorkflowAgent, test_case_request
+from app.automation_routes import run_configured_bdd
 from app.config import Settings, get_settings
 from app.dependencies import get_multi_agent_pipeline
 from app.jira import JiraClient
@@ -309,14 +310,9 @@ async def execute(request: ExecutionPlanRequest, settings: Config) -> Any:
         plan = execution_plan(request, settings)
         if not plan["ready"]:
             raise HTTPException(422, plan["reason"])
-        from app.main import _automation_run_lock, _run_automation
-
-        if _automation_run_lock.locked():
-            raise HTTPException(409, "A BDD run is already in progress")
-        async with _automation_run_lock:
-            return await _run_automation(
-                AutomationRunRequest(), settings, scope="configured-feature-project"
-            )
+        return await run_configured_bdd(
+            AutomationRunRequest(), settings, scope="configured-feature-project"
+        )
 
 
 @router.post("/validate-stories")

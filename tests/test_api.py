@@ -70,7 +70,8 @@ def test_frontend_assets_are_served() -> None:
     assert "javascript" in script.headers["content-type"]
 
 
-def test_login_page_presents_ai_test_generation_workspace() -> None:
+def test_login_page_presents_ai_test_generation_workspace(monkeypatch) -> None:
+    monkeypatch.setattr("app.main.settings_at_startup", Settings(browser_login_required=True))
     response = client.get("/login")
 
     assert response.status_code == 200

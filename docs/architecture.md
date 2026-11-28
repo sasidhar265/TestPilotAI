@@ -2,9 +2,11 @@
 
 ## Runtime policy
 
-GitHub Copilot is the sole approved AI runtime. `AgentRegistry` fails closed when an adapter
-declares any other runtime ID. The agent contract separates application logic from the SDK,
-improves testability, and makes capabilities explicit; it does not enable runtime selection.
+The provider boundary combines repository-owned instructions with typed runtime contracts.
+Copilot uses `claude-haiku-4.5` and Codex CLI uses `gpt-6-astra` in all stages and retries.
+OpenAI API and Gemini have separate settings. Only the explicit `auto-fallback` route may
+switch providers. The Copilot registry still restricts adapters to its approved runtime ID.
+See the [model policy](../.github/agents/model-policy.md) for routing details.
 
 ## Functional agents
 
@@ -71,24 +73,31 @@ are not published automatically.
 
 ```mermaid
 flowchart LR
-    UI[Browser UI] --> API[FastAPI routes]
-    API --> Service[TestGenerationService]
-    Service --> Memory[Repository-local SQLite memory]
-    Memory -->|known exact match| Validate
-    Memory -->|not known| Registry[AgentRegistry]
-    Registry -->|only approved ID| Agent[CopilotGenerator]
-    Agent --> SDK[GitHub Copilot SDK]
-    SDK --> CLI[Authenticated Copilot CLI]
-    CLI --> Cloud[GitHub Copilot service]
-    Cloud --> Validate[Pydantic validation and quality gate]
-    Validate --> UI
-    UI --> Export[CSV / JSON]
-    UI -->|explicit action| Jira[Jira Cloud]
+    Web[Browser workspace] --> API[FastAPI routes and auth middleware]
+    Mobile[Capacitor Android and iOS] --> API
+    API --> Intake[Document and public HTML intake]
+    API --> Flow[Requirements and test design workflow]
+    Intake --> Flow
+    Flow --> Memory[(Validated memory and lifecycle stores)]
+    Flow --> Agents[Agent orchestration and provider adapters]
+    Policy[Versioned instructions, skills and guardrails] --> Agents
+    Agents --> Providers[Copilot, Codex CLI, OpenAI API and Gemini]
+    Providers --> Quality[Typed output and independent quality gates]
+    Memory --> Quality
+    Quality --> Pack[Automation templates and artifact generators]
+    Pack --> Review[Human review and export]
+    API -->|Explicit approved publication| Jira[Jira]
+    API --> Runner[Configured repository ReqnRoll runner]
+    Runner --> Evidence[TRX and Allure evidence]
+    Review -->|Reviewed cycle bundle| CI[External execution workflow]
+    CI --> Evidence
 ```
 
 ## Boundaries
 
-- `app/main.py`: HTTP transport only.
+- `app/main.py`: application composition, middleware, static pages and remaining HTTP routes.
+- `app/automation_routes.py`: shared HTTP execution coordination, overlap control and evidence
+  recording. The execution agent manages the local test process.
 - `app/services/`: application use cases and orchestration.
 - `app/agents/__init__.py`: stable agent contracts, discoverable metadata, and organization
   runtime allowlist policy.
@@ -103,8 +112,8 @@ flowchart LR
 - `app/agents/reqnroll_step_definition_agent.py`: ReqnRoll schemas and a thin shared-runtime adapter.
 - `app/agents/artifact_runner.py`: code-artifact provider fallback. A caller-supplied implementation
   validator runs after schema validation and local helper assembly. Incomplete output receives one
-  repair attempt on its provider, then advances to the next configured provider. Transport failures
-  advance immediately. Only validated artifacts reach previews/downloads; request-specific findings
+  repair attempt on its provider, then advances to the next configured provider only in the explicit fallback route. Transport
+  failures also advance only in that route. Only validated artifacts reach previews/downloads; request-specific findings
   stay in repair prompts and user-facing errors, not application logs. Domain runtime configuration
   is documented separately from code completeness and must be validated by generated code.
 - `app/memory.py`: normalized fingerprinting and repository-local SQLite suite retrieval.
@@ -122,14 +131,13 @@ explicit user operation.
 1. FastAPI validates the request with Pydantic.
 2. `TestGenerationService` fingerprints the requirement, context, format, and generation target.
 3. A known exact match returns immediately from organizational memory without calling Copilot.
-4. Otherwise, the approved registry supplies the test-design agent and `CopilotGenerator` opens
-   a restricted authenticated session.
-5. QA Master derives scenario intent from the normalized UI or BRD request; ReqForge calls the
+4. Otherwise, the selected route invokes its provider adapter with trusted policy and bounded input.
+5. The coordinator or local pipeline derives scenario intent from the normalized UI or BRD request; ReqForge calls the
    selected specialist, or both specialists sequentially, and combines their structured suites in
    the requested manual or BDD format.
 6. The quality gate validates automation/manual feasibility, deduplicates, caps, and formats the
    result.
-7. The suite is stored in organizational memory and rendered as manual test steps or SpecFlow Gherkin.
+7. The suite is stored in organizational memory and rendered as manual test steps or ReqnRoll-compatible Gherkin.
 
 ### Shared workspace policies and multi-language artifacts
 
@@ -168,8 +176,9 @@ remain native to the selected language; Reqnroll contains discovery/runner confi
 C# deterministic helpers are split into context, service, builder, model and utility templates.
 `app/automation_pack.py` refreshes approved features and input data for each full pack, including
 when implementation source is reused from memory. Python uses a temporary Behave discovery tree
-so the authored framework layout remains consistent. Generated code is still executed only in
-reviewed external CI; the application runner executes the fixed repository BDD project.
+so the authored framework layout remains consistent. The in-app runner executes the configured operator-installed project. Exported lifecycle bundles
+can also run in the reviewed external CI workflow. Both builds and test processes execute code
+with the runner identity, so treat project installation and CI review as privileged operations.
 
 New standalone repository reports are stored in TestResults/Reports beside the configured
 .csproj; legacy report lookup remains available next to the organizational-memory database.
@@ -200,3 +209,11 @@ The summary pass rate retains its suite-wide denominator (passed / all submitted
 metrics count only passed + failed as executed. These checks validate submitted evidence integrity,
 not the authenticity of a runner or correctness of financial calculations. Generated-pack BDD
 execution in the target environment remains necessary.
+
+## Repository evolution
+
+Keep policy, templates, source and generated artifacts in their existing ownership boundaries.
+New transport endpoints belong with the relevant router and reusable orchestration belongs in
+services or the agent pipeline. Track diagnostic reports in the controlled evidence store and
+keep transient output outside the source package. The [audit](architecture-audit.md) identifies
+cross-boundary risks and the [plan](refactoring-plan.md) records work that needs separate approval.
