@@ -10,9 +10,9 @@ from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
 import httpx
 from pydantic import BaseModel, Field
 
-from app.config import Settings
-from app.observability import publish_lifecycle_event
-from app.uploaded_brd import issue_brd_receipt, verify_brd_receipt
+from app.core.config import Settings
+from app.core.observability import publish_lifecycle_event
+from app.services.uploaded_brd import issue_brd_receipt, verify_brd_receipt
 
 MAX_BYTES = 750_000
 MAX_TEXT = 24_000
@@ -124,13 +124,16 @@ async def _fetch_html_attempt(url: str) -> tuple[str, str]:
                 media = response.headers.get("content-type", "").split(";")[0].strip().lower()
                 if media not in {"text/html", "application/xhtml+xml"}:
                     raise WebsiteInspectionError("The URL must return an HTML page.")
+                encoding = response.headers.get("content-encoding", "").strip().lower()
+                if encoding not in {"", "identity"}:
+                    raise WebsiteInspectionError("The website must return uncompressed HTML.")
                 chunks = bytearray()
                 async for chunk in response.aiter_bytes():
-                    chunks.extend(chunk)
-                    if len(chunks) > MAX_BYTES:
+                    if len(chunk) > MAX_BYTES - len(chunks):
                         raise WebsiteInspectionError(
                             "The HTML page exceeds the 750 KB inspection limit."
                         )
+                    chunks.extend(chunk)
                 return url, bytes(chunks).decode(response.encoding or "utf-8", errors="replace")
     raise WebsiteInspectionError("The website exceeded the redirect limit.")
 
@@ -177,7 +180,7 @@ class PageParser(HTMLParser):
         if tag in {"title", "h1", "h2", "h3", "a", "button", "label", "option"}:
             self.capture = (tag, {k: v or "" for k, v in attrs}, [])
         if tag in {"input", "select", "textarea", "button"} and len(self.controls) < 40:
-            if data.get("type", "").lower() == "hidden":
+            if (data.get("type") or "").lower() == "hidden":
                 return
             item = {"tag": tag}
             for key in ("id", "name", "type", "aria-label", "placeholder", "required"):

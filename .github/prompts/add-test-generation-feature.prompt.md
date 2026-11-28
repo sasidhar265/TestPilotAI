@@ -7,7 +7,7 @@ Implement the requested test-generation feature in this repository.
 
 Requirements:
 
-- Read `.github/copilot-instructions.md` and `app/models.py` first.
+- Read `.github/copilot-instructions.md` and `app/schemas/models.py` first.
 - Preserve the `TestDesignAgent` contract and `TestGenerationService` boundary.
 - Keep GitHub Copilot as the only registered and implemented runtime.
 - Preserve explicit user approval for Jira publication.

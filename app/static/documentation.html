@@ -9,7 +9,8 @@
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=20260911" />
     <link rel="stylesheet" href="/static/styles/documentation.css?v=20260912-clear-guide" />
     <link rel="stylesheet" href="/static/styles/workspace-shell.css?v=20260909-page-alignment" />
-    <link rel="stylesheet" href="/static/styles/theme.css?v=20261110-toggle-alignment" />
+    <link rel="stylesheet" href="/static/styles/theme.css?v=20261128-settings-theme" />
+    <link rel="stylesheet" href="/static/styles/help-chat.css?v=2" />
     <link rel="stylesheet" href="/static/styles/mobile.css?v=20260909-page-alignment" />
     <link rel="stylesheet" href="/static/styles/navigation.css?v=20261110-requirements-home" />
     <link rel="stylesheet" href="/static/styles/controls.css?v=20260919-unified-buttons" />
@@ -722,8 +723,8 @@
               </p>
               <ul>
                 <li>
-                  <code>app/main.py</code>, <code>app/workflow_routes.py</code> and
-                  <code>app/workspace_routes.py</code>: request routing and workspace operations.
+                  <code>app/main.py</code>, <code>app/api/workflow_routes.py</code> and
+                  <code>app/api/workspace_routes.py</code>: request routing and workspace operations.
                 </li>
                 <li>
                   <code>app/agents/</code>: requirements review, generation, orchestration and
@@ -734,7 +735,7 @@
                   and supporting operations.
                 </li>
                 <li>
-                  <code>app/memory.py</code> and <code>app/knowledge_agents.py</code>: governed
+                  <code>app/repositories/memory.py</code> and <code>app/services/knowledge_agents.py</code>: governed
                   reuse and versioned reference knowledge.
                 </li>
                 <li>
@@ -754,7 +755,7 @@
               </div>
             </div>
             <div class="knowledge-source-guide">
-              <dl class="knowledge-code-map"><div><dt><code>app/agents/</code></dt><dd>Agent implementations</dd></div><div><dt><code>app/services/</code></dt><dd>Shared application services</dd></div><div><dt><code>app/static/</code></dt><dd>Workspace HTML, JavaScript and CSS</dd></div><div><dt><code>app/templates/</code></dt><dd>Generated automation templates</dd></div><div><dt><code>.github/skills/</code></dt><dd>Registered application procedures</dd></div><div><dt><code>.github/guardrails/</code></dt><dd>Shared runtime boundaries</dd></div><div><dt><code>.github/agents/</code></dt><dd>Base agent instructions and model policy</dd></div><div><dt><code>.github/agent-profiles/</code></dt><dd>Domain-specific guidance and knowledge</dd></div><div><dt><code>workspace/</code></dt><dd>Shared standards and business configuration</dd></div><div><dt><code>automation/</code></dt><dd>C# ReqnRoll automation pack</dd></div><div><dt><code>tests/</code></dt><dd>Application and browser regression tests</dd></div></dl>
+              <dl class="knowledge-code-map"><div><dt><code>app/agents/</code></dt><dd>Agent implementations</dd></div><div><dt><code>app/services/</code></dt><dd>Shared application services</dd></div><div><dt><code>app/static/</code></dt><dd>Workspace HTML, JavaScript and CSS</dd></div><div><dt><code>automation/templates/</code></dt><dd>Generated automation templates</dd></div><div><dt><code>.github/skills/</code></dt><dd>Registered application procedures</dd></div><div><dt><code>.github/guardrails/</code></dt><dd>Shared runtime boundaries</dd></div><div><dt><code>.github/agents/</code></dt><dd>Base agent instructions and model policy</dd></div><div><dt><code>.github/agent-profiles/</code></dt><dd>Domain-specific guidance and knowledge</dd></div><div><dt><code>workspace/</code></dt><dd>Shared standards and business configuration</dd></div><div><dt><code>automation/</code></dt><dd>C# ReqnRoll automation pack</dd></div><div><dt><code>tests/</code></dt><dd>Application and browser regression tests</dd></div></dl>
               <p>
                 This is a maintained guide to this repository, not a live scan of connected
                 repositories.
@@ -784,7 +785,7 @@
                 <div><dt>Workspace customization</dt><dd>Preserve Requirements home, Settings preview/save and accessible layouts.<br><code>.github/skills/workspace-customization/SKILL.md</code></dd></div>
               </dl>
               <p>
-                Agent assignments live in <code>app/agent_instructions.py</code>. Relevant skills
+                Agent assignments live in <code>app/agents/agent_instructions.py</code>. Relevant skills
                 supplement the owning agent policy, shared standards and selected domain profile;
                 they do not add tool permissions or turn reference knowledge into approved rules.
                 File edits are read on the next invocation and invalidate generated-artifact reuse.
@@ -808,7 +809,7 @@
               <p>
                 Agents start with role-specific instructions from
                 <code>.github/agents/*.agent.md</code>.
-                <code>app/agent_instructions.py</code> layers the selected profile, relevant
+                <code>app/agents/agent_instructions.py</code> layers the selected profile, relevant
                 approved sources and workflow standards. Published reference entries contribute only
                 to their selected stages and matching profile.
               </p>
@@ -864,7 +865,8 @@
     <script src="/static/scripts/user-profile.js?v=20261010-shared" defer></script>
     <script src="/static/scripts/workflow-stages.js?v=20261010-shared" defer></script>
     <script src="/static/scripts/navigation.js?v=20261115-system-knowledge" defer></script>
-    <script src="/static/scripts/theme.js?v=20261110-floating-toggle" defer></script>
+    <script src="/static/scripts/theme.js?v=20261128-settings-theme" defer></script>
+    <script src="/static/scripts/help-chat.js?v=2" defer></script>
     <script src="/static/scripts/workspace-profile.js?v=20261010-simplified" defer></script>
     <script src="/static/scripts/auth.js?v=20261126-signout" defer></script>
     <script src="/static/scripts/documentation.js?v=20261110-knowledge-guides" defer></script>

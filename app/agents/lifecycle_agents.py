@@ -1,7 +1,7 @@
 """Governed agents for rules, knowledge, data, execution, defects, and metrics."""
 
 from app.agents import AgentKind, FunctionalAgentDescriptor, TestStorageAgent
-from app.models import (
+from app.schemas.models import (
     DefectDraft,
     ExecutionRequest,
     ExecutionStatus,
@@ -26,7 +26,7 @@ class BusinessRulesAgent:
     )
 
     def enrich(self, request: GenerateRequest) -> GenerateRequest:
-        from app.workspace_policy import apply_rules
+        from app.services.workspace_policy import apply_rules
 
         request = apply_rules(request)
         if not request.business_rules:

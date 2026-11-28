@@ -5,8 +5,8 @@ from pydantic import BaseModel, Field
 
 from app.agents import AgentKind, FunctionalAgentDescriptor
 from app.agents.validation_evidence import fingerprint, functionality, labels
-from app.models import ExecutionMode, GenerateRequest, TestCase, TestSuite
-from app.observability import publish_lifecycle_event
+from app.core.observability import publish_lifecycle_event
+from app.schemas.models import ExecutionMode, GenerateRequest, TestCase, TestSuite
 
 
 class ValidationSeverity(StrEnum):

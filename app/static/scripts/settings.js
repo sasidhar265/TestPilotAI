@@ -83,11 +83,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       updatePreview();
     });
   });
-  window.addEventListener("workspace-theme-changed", (event) => {
-    draftTheme = event.detail;
-    document.getElementById("theme-save-status").textContent = "Theme saved for this browser.";
-    updatePreview();
-  });
   function saveTheme() {
     const success = window.workspaceTheme.save(draftTheme);
     document.getElementById("theme-save-status").textContent = success

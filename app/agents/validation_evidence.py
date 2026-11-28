@@ -4,7 +4,7 @@ import hashlib
 
 from pydantic import BaseModel
 
-from app.models import GenerateRequest
+from app.schemas.models import GenerateRequest
 
 
 def fingerprint(value: BaseModel) -> str:

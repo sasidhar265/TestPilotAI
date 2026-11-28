@@ -2,6 +2,9 @@
 
 Automobile finance test design from quotation requirements to reviewed execution evidence.
 
+See the [repository layout](docs/architecture.md#repository-layout), [testing strategy](docs/testing-strategy.md),
+and [architecture audit](docs/architecture-audit.md) for contributor and operator guidance.
+
 Android and iOS projects are available in [`mobile/`](mobile/README.md), including
 a local browser preview, emulator/simulator instructions and automated mobile UI
 checks. The mobile apps connect to this FastAPI backend; AI and automation execution
@@ -215,7 +218,7 @@ project contracts remain missing, the app reports the generation issue instead o
 The static check does not replace compiling and running the generated code in its target project.
 
 The repository also includes a live C# BDD automation project at
-`automation/QualityLifecycle.Automation.csproj`, separate from the Python unit and integration
+`automation/frameworks/repository/QualityLifecycle.Automation.csproj`, separate from the Python unit and integration
 tests under `tests/`. Its ReqnRoll features cover the UI
 workspace, health and validation APIs, protected generation requests, and provider-secret
 redaction checks. The project uses Playwright for browser scenarios and `HttpClient` for API
@@ -241,7 +244,7 @@ This is fixture selection, not a change to downstream eligibility configuration.
 duplicate, or inconsistent combinations fail with a specific fixture-data error.
 
 Run the generated C# compile/runtime regression check with
-`RUN_CSHARP_TESTS=1 python3 -m pytest tests/test_reqnroll_implementations.py -q`
+`RUN_CSHARP_TESTS=1 python3 -m pytest tests/contract/test_reqnroll_implementations.py -q`
 (requires .NET 8+ and NuGet access or cached dependencies).
 
 Before calling an AI provider, the application checks a repository-local organizational memory at
@@ -694,12 +697,12 @@ knowledge are layered from `.github/agent-profiles/<profile>/`; the default prof
 - `app/agents/test_case_validator.py`: independent deterministic test-suite validation agent.
 - `app/services/`: application use-case orchestration, independent of HTTP transport.
 - `app/services/document_ingestion.py`: bounded Word, PDF, Excel, and image text extraction.
-- `app/dependencies.py`: composition root for the approved runtime and application services.
-- `app/generator.py`: test-suite request/normalization logic using Markdown instructions and the
+- `app/api/dependencies.py`: composition root for the approved runtime and application services.
+- `app/orchestration/generator.py`: test-suite request/normalization logic using Markdown instructions and the
   shared structured-agent runtime.
-- `app/models.py`: validated API and model-output contracts.
-- `app/jira.py`: Jira Cloud attachment/comment integration.
-- `app/exporter.py`: CSV export.
+- `app/schemas/models.py`: validated API and model-output contracts.
+- `app/integrations/jira.py`: Jira Cloud attachment/comment integration.
+- `app/services/exporter.py`: CSV export.
 - `app/static/index.html`: dependency-free browser UI.
 - `tests/`: fast local tests; external APIs should always be mocked.
 
@@ -791,7 +794,7 @@ and [Behave regular expression matchers](https://behave.readthedocs.io/en/stable
 ## BDD execution history and Allure reports
 
 **Progress & execution** shows only runs of the existing repository BDD project,
-`automation/QualityLifecycle.Automation.csproj`. **Run BDD tests** works without generating a suite.
+`automation/frameworks/repository/QualityLifecycle.Automation.csproj`. **Run BDD tests** works without generating a suite.
 Python/C# unit tests, test generation, automation-pack creation, and manually entered case results
 are excluded from this view.
 
@@ -814,7 +817,7 @@ Older runs without Allure results cannot be retroactively given a report.
 other workspace clients. One BDD run may execute at a time per server process.
 
 History persists in `dashboard.db` beside `ORGANIZATIONAL_MEMORY_PATH`, retaining 200 BDD runs
-independently of other activity. The latest 200 new HTML reports are retained in `automation/TestResults/Reports/`
+independently of other activity. The latest 200 new HTML reports are retained in `automation/frameworks/repository/TestResults/Reports/`
 (beside the configured automation project). Keep this directory on persistent storage.
 Existing downloads also resolve historical reports from `automation-reports/` beside the database. Active runs are process-local.
 Reports contain native scenario/step results and redacted text diagnostics; raw attachments are
@@ -951,7 +954,7 @@ Python app and C# BDD runner. This is opt-in; hosted configuration remains envir
 ## Runtime configuration
 
 Manage operational flags in [workspace/runtime-config.toml](workspace/runtime-config.toml),
-using lowercase fields from `app.config.Settings`. The shared file controls the model-directed
+using lowercase fields from `app.core.config.Settings`. The shared file controls the model-directed
 coordinator, organizational-memory reuse, local User Secrets, BDD build reuse, JSON logging and
 Tree-sitter diagnostic detail. It also accepts non-secret timeout, limit, path and profile options.
 Agents consume resolved Settings values; feature switches do not belong in agent or skill prose.
@@ -1121,8 +1124,8 @@ A custom workspace background automatically derives readable text, surfaces, bor
 accents and status colours. Normal palette text targets a 4.5:1 contrast ratio against
 its backgrounds. Preview these changes before saving; reset restores theme defaults.
 A custom background takes precedence over the light/dark palette while selected.
-A floating sun/moon button in the bottom-right corner instantly switches between light
-and dark mode and saves the choice for this browser.
+The **?** button in the bottom-right corner opens the Help chatbot. Change the theme in
+**Settings → Appearance**.
 Theme preferences are previewed before saving, are saved in the current browser and are available
 to all signed-in roles. Shared branding continues to require an administrator. The
 Settings live preview shows unsaved identity, colour, typography and navigation edits.
@@ -1204,7 +1207,7 @@ These settings are workspace-wide and require administrator access to change.
 The browser regression suite uses a temporary database and real local application:
 
 ```bash
-RUN_BROWSER_TESTS=1 .venv/bin/pytest tests/test_workspace_customization_browser.py -q
+RUN_BROWSER_TESTS=1 .venv/bin/pytest tests/e2e/test_workspace_customization_browser.py -q
 ```
 
 Install Playwright and its Chromium browser before running that opt-in suite. It
@@ -1281,7 +1284,19 @@ has no Knowledge child items, and Data still opens saved outputs directly.
 
 ## Application skills and guardrails
 
-Knowledge → **Skills** and **Guardrails** list the repository-owned procedures and boundaries.
+Open **Administration → User guide → Find agents, skills and guardrails** for links to the
+catalogues. In the sidebar, **Agents** opens the agent directory and **Knowledge** opens the
+overview board, where the **Agent behavior** column contains Skills, Prompts and Guardrails.
+
+| What to find | In the application | In the repository |
+| --- | --- | --- |
+| Agent roles and implementations | **Agents** (`/agent-information`) | [Agent instructions](.github/agents/) and [Python implementations](app/agents/) |
+| Skills | **Knowledge → Agent behavior → Skills** | [Skill files](.github/skills/) and [runtime registration](app/agents/agent_instructions.py) |
+| Prompts | **Knowledge → Agent behavior → Prompts** | [Agent instructions](.github/agents/) and [maintainer prompts](.github/prompts/) |
+| Guardrails and mandatory models | **Knowledge → Agent behavior → Guardrails** | [Guardrail files](.github/guardrails/) and [model policy](.github/agents/model-policy.md) |
+| Domain profiles and published knowledge | **Settings → Domain profile** and **Manage knowledge** | [Built-in profiles](.github/agent-profiles/) and [shared standards and baselines](workspace/). User-managed definitions and revisions are stored by the application. |
+| Workflow and enforcement code | **Knowledge → Product understanding → Code map** | [Orchestration](app/orchestration/), [role checks](app/api/role_access.py), and [automation generators](automation/generators/) |
+
 Six skill files in `.github/skills/` cover requirements analysis, reviewed test design, BDD
 packs, execution evidence, knowledge maintenance and workspace customization. The last skill is
 maintainer guidance; relevant runtime agents receive the other registered skills explicitly.
@@ -1292,7 +1307,7 @@ retries and repairs across the existing provider routes. Codex remains pinned to
 and Copilot to `claude-haiku-4.5`; external skill discovery and tool restrictions are unchanged.
 
 Edit the files to update guidance on the next invocation. Register a new skill in `SKILL_FILES`
-and `AGENT_SKILLS` in `app/agent_instructions.py`; files are not activated merely by uploading
+and `AGENT_SKILLS` in `app/agents/agent_instructions.py`; files are not activated merely by uploading
 knowledge or adding an arbitrary directory. Skill/guardrail edits invalidate generated reuse,
 while existing feedback identity stays separate. These are prompt instructions backed by the
 application's existing validators and authorization checks, not a new policy interpreter or

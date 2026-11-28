@@ -22,19 +22,22 @@ RUN apt-get update \
 WORKDIR /srv/app
 COPY pyproject.toml README.md ./
 COPY app ./app
+COPY automation ./automation
 COPY workspace ./workspace
 COPY .github/agents ./.github/agents
 COPY .github/agent-profiles ./.github/agent-profiles
+COPY .github/skills ./.github/skills
+COPY .github/guardrails ./.github/guardrails
 RUN python -m pip install . \
     && python -m pip check \
-    && python -c "from cryptography.fernet import Fernet, InvalidToken; import app.protected_memory"
+    && python -c "from cryptography.fernet import Fernet, InvalidToken; import app.repositories.protected_memory" \
+    && python -c "from app.agents.agent_instructions import AGENT_FILES, load_agent_instructions, with_runtime_guardrails; [load_agent_instructions(agent) for agent in AGENT_FILES]; with_runtime_guardrails('')"
 
-COPY automation ./automation
 # Restore and build during deployment; unchanged runtime tests reuse these binaries.
 # Installing a generated pack marks the project for restore/build on its next run.
-RUN dotnet build automation/QualityLifecycle.Automation.csproj \
+RUN dotnet build automation/frameworks/repository/QualityLifecycle.Automation.csproj \
     && dotnet tool install --tool-path /opt/powershell PowerShell --version 7.4.6 \
-    && /opt/powershell/pwsh automation/bin/Debug/net8.0/playwright.ps1 install --with-deps chromium \
+    && /opt/powershell/pwsh automation/frameworks/repository/bin/Debug/net8.0/playwright.ps1 install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 
 ARG ALLURE_VERSION=2.32.0

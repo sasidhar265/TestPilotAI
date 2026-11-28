@@ -1,16 +1,27 @@
 """Disposable backend for UI tests; never loads the user's .env or accounts."""
 
+import os
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import uvicorn
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import app.config  # noqa: E402
+repo_root = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(repo_root))
+os.chdir(repo_root)
+import app.core.config  # noqa: E402
+from app.services import model_access  # noqa: E402
+
+
+async def empty_copilot_inventory(settings: app.core.config.Settings) -> list[dict[str, object]]:
+    return []
+
+
+model_access._inspect_copilot_inventory = empty_copilot_inventory
 
 with TemporaryDirectory(prefix="afq-mobile-ui-") as directory:
-    settings = app.config.Settings(
+    settings = app.core.config.Settings(
         _env_file=None,
         user_secrets_enabled=False,
         environment="development",
@@ -24,11 +35,12 @@ with TemporaryDirectory(prefix="afq-mobile-ui-") as directory:
         organizational_memory_enabled=False,
         allowed_hosts="localhost,127.0.0.1",
         temporary_guest_access_until=None,
+        log_file_path=Path(directory) / "application.jsonl",
         log_level="WARNING",
         codex_executable="mobile-ui-test-no-provider",
         openai_api_key="",
         gemini_api_key="",
         copilot_github_token="",
     )
-    app.config.get_settings = lambda: settings
+    app.core.config._base_settings = lambda: settings
     uvicorn.run("app.main:app", host="127.0.0.1", port=8765, log_level="warning")

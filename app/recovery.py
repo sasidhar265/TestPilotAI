@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.audit_integrity import verify_audit
+from app.utils.audit_integrity import verify_audit
 
 
 def file_digest(path: Path) -> str:

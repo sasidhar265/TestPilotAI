@@ -14,9 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.agent_runtime import AgentEvent
 from app.agents import TestStorageAgent
-from app.agents.automation_execution_agent import AutomationExecutionAgent, AutomationExecutionError
+from app.agents.automation_execution_agent import AutomationExecutionAgent
 from app.agents.business_analyst import BusinessAnalystAgent
 from app.agents.context_converter_agent import ContextConversionError, ContextConverterAgent
 from app.agents.lifecycle_agents import (
@@ -47,8 +46,19 @@ from app.agents.test_case_generator_agent import (
 )
 from app.agents.test_case_validator import TestCaseValidatorAgent, ValidationReport
 from app.agents.workflow_agent import SCENARIO_AGENT, STORY_AGENT
-from app.appearance import router as appearance_router
-from app.auth import (
+from app.api.automation_routes import router as automation_router
+from app.api.dependencies import (
+    get_multi_agent_pipeline,
+    get_reqnroll_step_definition_agent,
+    get_test_generation_service,
+)
+from app.api.finance_routes import router as finance_router
+from app.api.role_access import enforce_role_access
+from app.api.stlc_routes import router as stlc_router
+from app.api.user_routes import router as user_router
+from app.api.workflow_routes import router as workflow_router
+from app.api.workspace_routes import router as workspace_router
+from app.core.auth import (
     GUEST_COOKIE,
     SESSION_COOKIE,
     guest_session_expiry,
@@ -57,27 +67,27 @@ from app.auth import (
     valid_guest_session,
     valid_session,
 )
-from app.automation_layout import validate_layout
-from app.config import Settings, get_settings
-from app.dependencies import (
-    get_multi_agent_pipeline,
-    get_reqnroll_step_definition_agent,
-    get_test_generation_service,
+from app.core.config import Settings, get_settings
+from app.core.observability import (
+    OrganizationHttpMiddleware,
+    configure_logging,
+    generation_cancellations,
+    lifecycle_events,
+    publish_lifecycle_event,
+    request_id_context,
+    ui_log_handler,
 )
-from app.domain_profiles import router as domain_profiles_router
-from app.exporter import suite_to_csv
-from app.finance_routes import router as finance_router
-from app.generator import FallbackGenerator, copilot_error_message
-from app.jira import JiraClient
-from app.knowledge_agents import KnowledgeAgentError
-from app.knowledge_agents import router as knowledge_agents_router
-from app.memory import OrganizationalMemory
-from app.memory_lifecycle import memory_lifespan
-from app.models import (
+from app.core.tls import configure_default_ca_bundle
+from app.integrations.jira import JiraClient
+from app.orchestration.agent_runtime import AgentEvent
+from app.orchestration.generator import FallbackGenerator, copilot_error_message
+from app.orchestration.pipeline import MultiAgentTestPipeline, TestGenerationService
+from app.repositories.memory import OrganizationalMemory
+from app.repositories.protected_memory import MemoryProtectionError
+from app.repositories.users import authenticate
+from app.schemas.models import (
     AcceptanceReceipt,
     AcceptSuiteRequest,
-    AutomationRunReport,
-    AutomationRunRequest,
     BusinessRule,
     BusinessRuleDocumentResult,
     DefectDraft,
@@ -100,26 +110,19 @@ from app.models import (
     TestFormat,
     TestSuite,
 )
-from app.observability import (
-    OrganizationHttpMiddleware,
-    configure_logging,
-    generation_cancellations,
-    lifecycle_events,
-    publish_lifecycle_event,
-    request_id_context,
-    ui_log_handler,
-)
-from app.protected_memory import MemoryProtectionError
-from app.role_access import enforce_role_access
-from app.script_packs import router as script_pack_router
-from app.services import MultiAgentTestPipeline, TestGenerationService
 from app.services.accepted_outputs import AcceptanceError, AcceptedOutputService
+from app.services.appearance import router as appearance_router
 from app.services.dashboard import DashboardStore, suite_details
 from app.services.document_ingestion import (
     DocumentIngestionError,
     DocumentIngestionService,
     InputAgent,
 )
+from app.services.domain_profiles import router as domain_profiles_router
+from app.services.exporter import suite_to_csv
+from app.services.knowledge_agents import KnowledgeAgentError
+from app.services.knowledge_agents import router as knowledge_agents_router
+from app.services.memory_lifecycle import memory_lifespan
 from app.services.model_access import (
     available_model_options,
     failure_reason,
@@ -132,12 +135,8 @@ from app.services.website_framework import (
     framework_target,
 )
 from app.services.website_inspection import WebsiteInspectionError
-from app.stlc_routes import router as stlc_router
-from app.tls import configure_default_ca_bundle
-from app.user_routes import router as user_router
-from app.users import authenticate
-from app.workflow_routes import router as workflow_router
-from app.workspace_routes import router as workspace_router
+from automation.generators.automation_layout import validate_layout
+from automation.generators.script_packs import router as script_pack_router
 
 configure_default_ca_bundle()
 settings_at_startup = get_settings()
@@ -172,6 +171,7 @@ app.include_router(user_router)
 app.include_router(workspace_router)
 app.include_router(stlc_router)
 app.include_router(workflow_router)
+app.include_router(automation_router)
 app.include_router(script_pack_router)
 app.include_router(finance_router)
 
@@ -574,7 +574,7 @@ async def readiness(settings: Settings = Depends(get_settings)) -> dict[str, obj
     profile = (
         settings.copilot_working_directory / ".github" / "agent-profiles" / settings.agent_profile
     )
-    from app.domain_profiles import DomainProfileStore
+    from app.services.domain_profiles import DomainProfileStore
 
     checks["agent_profile"] = (
         profile.is_dir()
@@ -628,7 +628,7 @@ async def list_agents() -> list[dict[str, object]]:
             MetricsAgent.descriptor,
         )
     ]
-    from app.knowledge_agents import KnowledgeAgentStore
+    from app.services.knowledge_agents import KnowledgeAgentStore
 
     settings = get_settings()
     for item in KnowledgeAgentStore(settings.user_database_path).inventory():
@@ -725,68 +725,6 @@ async def summarize_execution(
         return summary
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
-
-
-_automation_run_lock = asyncio.Lock()
-
-
-@app.post("/api/automation/run", response_model=AutomationRunReport)
-async def run_automation(
-    request: AutomationRunRequest,
-    settings: Settings = Depends(get_settings),
-) -> AutomationRunReport:
-    if _automation_run_lock.locked():
-        raise HTTPException(409, "A repository BDD run is already in progress")
-    async with _automation_run_lock:
-        return await _run_automation(request, settings)
-
-
-async def _run_automation(
-    request: AutomationRunRequest, settings: Settings, scope: str = "repository-checks"
-) -> AutomationRunReport:
-    """Run only the repository-approved C# BDD automation project."""
-    dashboard = DashboardStore(settings.organizational_memory_path)
-    run_id = dashboard.start(scope.replace("-", "_"))
-    request_id = request_id_context.get()
-    lifecycle_events.start(request_id)
-    generation_cancellations.register(request_id, "repository_bdd_execution")
-    final_status = "error"
-    final_details: dict[str, object] = {"results_available": False}
-    final_summary = "Automation execution ended unexpectedly; inspect server logs."
-    try:
-        report = await AutomationExecutionAgent(settings).run(request)
-        report = report.model_copy(update={"execution_scope": scope})
-        final_status = report.status
-        final_details = report.model_dump()
-        final_summary = (
-            f"Automation run {report.status}: {report.passed} passed, "
-            f"{report.failed} failed, {report.skipped} skipped."
-        )
-        return report
-    except AutomationExecutionError as error:
-        final_details = {
-            "error": str(error),
-            "output": error.output,
-            "results_available": False,
-        }
-        final_summary = str(error)
-        raise HTTPException(status_code=422, detail=str(error)) from error
-    except asyncio.CancelledError as error:
-        final_status = "cancelled"
-        final_details = {
-            "error": "BDD execution cancelled by the user.",
-            "results_available": False,
-        }
-        final_summary = "BDD execution cancelled; runner processes stopped."
-        raise HTTPException(499, "BDD execution cancelled.") from error
-    finally:
-        # Persist only after the terminal event exists, so history and live activity agree.
-        publish_lifecycle_event(
-            "Automation Execution Agent", "run_csharp_bdd_suite", final_status, final_summary
-        )
-        dashboard.finish(run_id, final_status, final_details)
-        generation_cancellations.unregister(request_id)
-        lifecycle_events.complete(request_id)
 
 
 @app.post("/api/defects", response_model=list[DefectDraft])
@@ -928,7 +866,7 @@ async def generate_from_document(
         if finance_calculation:
             from pydantic import TypeAdapter
 
-            from app.finance_calculations import CalculationInput
+            from app.services.finance_calculations import CalculationInput
 
             try:
                 calculation_context = (

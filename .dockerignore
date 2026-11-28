@@ -1,8 +1,20 @@
 .agent-memory
 .copilot-runtime
 .env
+.env.*
 .git
+.venv
+.mypy_cache
 .pytest_cache
+.ruff_cache
+application
+build
+dist
+output
+TestResults
+test-artifacts
+workspace/performance-verification
+automation/frameworks/repository/Features/*.feature.cs
 **/__pycache__
 **/bin
 **/obj
@@ -12,5 +24,13 @@ coverage.xml
 docs
 tests
 tools
-automation/TestResults/Reports
+automation/frameworks/repository/TestResults/Reports
 mobile
+
+# Prior checkout build artifacts
+automation/bin/
+automation/obj/
+automation/Features/*.feature.cs
+automation/TestResults/Reports/
+tests/csharp/bin/
+tests/csharp/obj/

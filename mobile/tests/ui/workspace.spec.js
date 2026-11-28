@@ -11,20 +11,51 @@ async function signIn(page) {
   await expect(page.locator("body")).toHaveClass(/mobile-ready/);
 }
 
+test("preset help opens across bundled workspace screens", async ({ page }) => {
+  await signIn(page);
+  const launcher = page.getByRole("button", { name: "Help chatbot", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Help chatbot" });
+
+  await launcher.click();
+  await expect(dialog.getByRole("group").getByRole("button")).toHaveCount(6);
+  await dialog.getByRole("button", { name: "Where can I find agents and guardrails?" }).click();
+  await expect(dialog).toContainText("look under Agent behavior");
+  await dialog.getByRole("button", { name: "Close help chatbot" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto("/settings");
+  await expect(page.locator("body")).toHaveClass(/mobile-ready/);
+  await launcher.click();
+  await dialog.getByRole("button", { name: "Where do I find test results?" }).click();
+  await dialog.getByRole("link", { name: "Find reports and track progress" }).click();
+  await expect(page).toHaveURL(/\/user-guide#reports$/);
+  await expect(
+    page.getByRole("heading", { name: "Find reports and track progress" }),
+  ).toBeVisible();
+});
+
 test("sign-in, mobile navigation, reload and sign-out use the bundled pages", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await signIn(page);
   await page.locator("#sidebar-toggle").click();
-  await page.locator('.primary-nav a[href="/project-dashboard"]').click();
-  await expect(page.locator(".topbar h1")).toHaveText("Project dashboard");
+  const navigation = page.getByRole("navigation", { name: "Primary navigation" });
+  await navigation.getByRole("button", { name: "Delivery & Operations" }).click();
+  await navigation.getByRole("link", { name: "Execution reports" }).click();
+  await expect(page.locator(".topbar h1")).toHaveText("Execution reports");
   await page.reload();
-  await expect(page.locator(".topbar h1")).toHaveText("Project dashboard");
+  await expect(page.locator(".topbar h1")).toHaveText("Execution reports");
   await page.locator("#sidebar-toggle").click();
-  await page.locator('.primary-nav a[href="/documentation"]').click();
+  await navigation.getByRole("button", { name: "Administration" }).click();
+  await navigation.getByRole("link", { name: "Documentation" }).click();
   await expect(page).toHaveURL(/\/documentation$/);
   await expect(page.locator("body")).toHaveClass(/mobile-ready/);
   await page.reload();
+  await expect(page.locator("body")).toHaveClass(/mobile-ready/);
+  await page.goto("/usage");
+  await expect(page.locator(".topbar h1")).toHaveText("AI usage");
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/settings$/);
   await expect(page.locator("body")).toHaveClass(/mobile-ready/);
   await page.goto("/");
   await expect(page.locator("body")).toHaveClass(/mobile-ready/);

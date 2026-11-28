@@ -1,3 +1,9 @@
+#guide-content .hero {
+  grid-template-columns: minmax(0, 1fr);
+}
+#guide-content .section-heading > :only-child {
+  grid-column: 1 / -1;
+}
 #guide-content .section p,
 #guide-content .section li,
 #guide-content dd {
@@ -7,7 +13,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#guide-content dd {
+#guide-content dl:not(.knowledge-code-map) dd {
   margin: 0 0 16px;
 }
 @media print {

@@ -22,7 +22,7 @@ implicitly from reference prose.
   rules, profile or repository policy can invalidate generated reuse. Prior review feedback and a
   generated artifact are separate records; neither is a new execution result.
 
-See [the versioned knowledge store](../../../app/knowledge_agents.py),
+See [the versioned knowledge store](../../../app/services/knowledge_agents.py),
 [workflow approval](../../guardrails/workflow-approval.md) and
 [source trust](../../guardrails/source-trust.md). Browser-local custom agent descriptions are
 reference definitions, not installed autonomous agents.

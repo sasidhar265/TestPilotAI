@@ -8,18 +8,18 @@ from typing import Any, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.agent_instructions import load_agent_instructions, load_profile_instructions
 from app.agents import AgentKind, FunctionalAgentDescriptor
+from app.agents.agent_instructions import load_agent_instructions, load_profile_instructions
 from app.agents.artifact_runner import ArtifactGenerationRunner
 from app.agents.requirements_validation import BusinessBaseline, Evidence
 from app.agents.runner import StructuredAgentDefinition
-from app.config import Settings
-from app.domain_knowledge import DomainScope, guide_knowledge_sources, scope_guide_sources
-from app.domain_profiles import baseline_bytes
-from app.finance_domain import ground_request, load_domain_pack
-from app.models import GenerateRequest
-from app.observability import publish_lifecycle_event
-from app.uploaded_brd import verify_brd_receipt
+from app.core.config import Settings
+from app.core.observability import publish_lifecycle_event
+from app.schemas.models import GenerateRequest
+from app.services.domain_knowledge import DomainScope, guide_knowledge_sources, scope_guide_sources
+from app.services.domain_profiles import baseline_bytes
+from app.services.finance_domain import ground_request, load_domain_pack
+from app.services.uploaded_brd import verify_brd_receipt
 
 AREAS = (
     "scope_and_objectives",
@@ -226,7 +226,7 @@ class BusinessAnalystAgent:
                 limitations.append(
                     "The UK finance guide reference topics are unavailable or invalid."
                 )
-        from app.knowledge_agents import published_reference_sources
+        from app.services.knowledge_agents import published_reference_sources
 
         sources.extend(published_reference_sources(self.settings, stage))
         if not any(s["authority"] == "approved_business_source" for s in sources):

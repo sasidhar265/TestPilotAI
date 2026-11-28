@@ -2,18 +2,18 @@
 
 import json
 
-from app.agent_instructions import load_agent_instructions
 from app.agents import AgentKind, FunctionalAgentDescriptor
+from app.agents.agent_instructions import load_agent_instructions
 from app.agents.artifact_runner import ArtifactGenerationRunner
 from app.agents.business_analyst import BusinessAnalystAgent
 from app.agents.requirements_validation import RequirementsValidationAgent
 from app.agents.runner import StructuredAgentDefinition
 from app.agents.validation_evidence import fingerprint, functionality, labels
 from app.agents.workflow_knowledge_agent import WorkflowKnowledgeAgent
-from app.config import Settings
-from app.models import GenerateRequest
-from app.observability import publish_lifecycle_event
-from app.workflow_models import ScenarioHandoff, Scenarios, Stories, StoryHandoff
+from app.core.config import Settings
+from app.core.observability import publish_lifecycle_event
+from app.schemas.models import GenerateRequest
+from app.schemas.workflow_models import ScenarioHandoff, Scenarios, Stories, StoryHandoff
 
 
 class WorkflowAgent:
@@ -24,7 +24,7 @@ class WorkflowAgent:
         self.requirements_validator = RequirementsValidationAgent(settings)
 
     async def stories(self, request: GenerateRequest) -> Stories:
-        from app.workspace_policy import apply_rules
+        from app.services.workspace_policy import apply_rules
 
         request = apply_rules(request)
         await self.requirements_validator.require(request)
@@ -85,7 +85,7 @@ class WorkflowAgent:
         return result
 
     async def scenarios(self, handoff: StoryHandoff) -> Scenarios:
-        from app.workspace_policy import apply_rules
+        from app.services.workspace_policy import apply_rules
 
         handoff = handoff.model_copy(update={"request": apply_rules(handoff.request)})
         await self.requirements_validator.require(

@@ -10,7 +10,7 @@ from typing import Any
 
 from app.agents.context_converter_agent import ContextConverterAgent
 from app.agents.test_case_validator import TestCaseValidatorAgent, ValidationReport
-from app.models import (
+from app.schemas.models import (
     AcceptanceReceipt,
     AcceptedArtifact,
     AcceptSuiteRequest,
@@ -127,7 +127,7 @@ class AcceptedOutputService:
         """Preserve grounded stage evidence without promoting it into a business baseline."""
         if not context:
             return {}
-        from app.workflow_models import ScenarioHandoff, StoryHandoff
+        from app.schemas.workflow_models import ScenarioHandoff, StoryHandoff
 
         try:
             handoff = ScenarioHandoff if context.get("scenarios") else StoryHandoff

@@ -15,13 +15,13 @@ dist/
 *.egg-info/
 .mypy_cache/
 .ruff_cache/
-tests/csharp/bin/
-tests/csharp/obj/
-automation/bin/
-automation/obj/
-automation/Features/*.feature.cs
-automation/TestResults/Reports/*
-!automation/TestResults/Reports/README.md
+tests/fixtures/csharp/bin/
+tests/fixtures/csharp/obj/
+automation/frameworks/repository/bin/
+automation/frameworks/repository/obj/
+automation/frameworks/repository/Features/*.feature.cs
+automation/frameworks/repository/TestResults/Reports/*
+!automation/frameworks/repository/TestResults/Reports/README.md
 mobile/node_modules/
 mobile/dist/
 mobile/capacitor.config.json
@@ -37,3 +37,11 @@ mobile/ios/App/App/capacitor.config.json
 mobile/ios/App/Pods/
 mobile/ios/DerivedData/
 mobile/ios/**/xcuserdata/
+
+# Prior checkout build artifacts
+automation/bin/
+automation/obj/
+automation/Features/*.feature.cs
+automation/TestResults/Reports/
+tests/csharp/bin/
+tests/csharp/obj/

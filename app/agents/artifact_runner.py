@@ -12,8 +12,8 @@ from typing import Any
 
 import httpx
 
-from app.agent_activity import await_agent_activity
-from app.agent_instructions import load_agent_section, with_runtime_guardrails
+from app.agents.agent_activity import await_agent_activity
+from app.agents.agent_instructions import load_agent_section, with_runtime_guardrails
 from app.agents.reqnroll_validation import IncompleteImplementationError
 from app.agents.runner import (
     CopilotAgentRunner,
@@ -22,14 +22,18 @@ from app.agents.runner import (
     StructuredAgentDefinition,
     json_object,
 )
-from app.config import Settings
-from app.generator import _codex_failure_message, _openai_output_text, _strict_json_schema
-from app.model_policy import CODEX_MODEL, COPILOT_MODEL, COPILOT_ROUTES
-from app.models import LlmModel
-from app.observability import publish_lifecycle_event
+from app.core.config import Settings
+from app.core.model_policy import CODEX_MODEL, COPILOT_MODEL, COPILOT_ROUTES
+from app.core.observability import publish_lifecycle_event
+from app.orchestration.generator import (
+    _codex_failure_message,
+    _openai_output_text,
+    _strict_json_schema,
+)
+from app.schemas.models import LlmModel
 from app.services.model_access import clear_provider_exhausted, mark_provider_exhausted
 from app.services.usage import codex_output, record_provider_usage
-from app.subprocess_cleanup import stop_process_tree
+from app.utils.subprocess_cleanup import stop_process_tree
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +52,7 @@ class ArtifactGenerationRunner:
         validate: Callable[[OutputModel], OutputModel] | None = None,
         llm_model: LlmModel = LlmModel.AUTO_FALLBACK,
     ) -> OutputModel:
-        from app.knowledge_agents import published_context
+        from app.services.knowledge_agents import published_context
 
         stage = {
             "BAAssessment": "business_analysis",

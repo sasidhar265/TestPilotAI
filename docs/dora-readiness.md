@@ -27,11 +27,11 @@ Run from the repository with its installed Python environment. Examples use fres
 create the parent backup/evidence directory with restricted access beforehand.
 
 ```sh
-python -m app.resilience audit .agent-memory/stlc.db --export-checkpoint /secure/evidence/checkpoint.json
-python -m app.resilience audit .agent-memory/stlc.db --checkpoint /secure/evidence/checkpoint.json
-python -m app.resilience readiness .agent-memory/stlc.db
-python -m app.resilience backup .agent-memory/stlc.db /secure/backups/stlc-release-001
-python -m app.resilience restore /secure/backups/stlc-release-001 /secure/drills/stlc-release-001
+python -m app.utils.resilience audit .agent-memory/stlc.db --export-checkpoint /secure/evidence/checkpoint.json
+python -m app.utils.resilience audit .agent-memory/stlc.db --checkpoint /secure/evidence/checkpoint.json
+python -m app.utils.resilience readiness .agent-memory/stlc.db
+python -m app.utils.resilience backup .agent-memory/stlc.db /secure/backups/stlc-release-001
+python -m app.utils.resilience restore /secure/backups/stlc-release-001 /secure/drills/stlc-release-001
 ```
 
 Audit migration runs when the lifecycle store starts. Existing events are chained in sequence and
@@ -54,7 +54,7 @@ manifest: use separately protected storage, encryption and signed/immutable back
 
 Repeat SQLite backup for lifecycle, users, dashboard and usage stores. Organisational suite
 memory now uses encrypted snapshots: follow [memory protection](memory-protection.md) for its
-separate backup/restore procedure; do not pass that encrypted file to `app.resilience`.
+separate backup/restore procedure; do not pass that encrypted file to `app.utils.resilience`.
 Separate database snapshots are not an atomic application snapshot: quiesce application writes
 for a coordinated recovery point. Also protect accepted output/evidence files, deployment
 configuration and secret-manager recovery separately. Do not place backups under static/web roots.
@@ -65,7 +65,7 @@ before an operator performs a planned cutover. Retain drill evidence under the a
 
 ## Validation boundary
 
-`tests/test_resilience.py` exercises legacy migration, append protection, tamper/truncation detection,
+`tests/unit/test_resilience.py` exercises legacy migration, append protection, tamper/truncation detection,
 committed WAL recovery, damaged-bundle rejection, destination protection and operator commands.
 These are isolated application-control tests. They do not execute generated API automation packs
 or establish deployed resilience, provider continuity, incident reporting or DORA compliance.
@@ -78,7 +78,7 @@ API_AUTH_TOKEN='' USER_SECRETS_ENABLED=false OPENAI_MODEL=gpt-5.4 python3 -m pyt
   No deployment configuration was changed. Skips cover opt-in browser checks and unavailable or
   opt-in .NET, Behave and JMeter execution.
 - After adding rejection of a JSON-null checkpoint file, the focused resilience run passed all
-  14 tests (`python3 -m pytest -q tests/test_resilience.py`).
+  14 tests (`python3 -m pytest -q tests/unit/test_resilience.py`).
 - Changed Python files pass Ruff lint/format checks; `mypy app` passes. Repository-wide Ruff
   reports a pre-existing E501 in `app/agents/output_agent.py:174`.
 - Generated API packs were neither changed nor executed. These results are not ReqnRoll BDD

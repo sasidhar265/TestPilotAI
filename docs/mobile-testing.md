@@ -36,7 +36,7 @@ After the final scroll-lock fix, the combined mobile, desktop navigation and wor
 was rerun: **54 passed in 132.79 seconds**. These runs cover 70 distinct browser checks in total.
 JavaScript syntax, regression-test lint and whitespace checks also passed.
 
-`tests/test_mobile_navigation_browser.py` contains 44 checks, including menu opening,
+`tests/e2e/test_mobile_navigation_browser.py` contains 44 checks, including menu opening,
 viewport bounds, 44px menu control, touch selection, dark mode, Escape, backdrop dismissal,
 link navigation, focus wrapping, main-content isolation, scroll restoration, desktop resize,
 login password visibility and profile/notification panel bounds.
@@ -49,7 +49,7 @@ execution.
 Run the focused mobile/navigation/workflow checks with:
 
 ```sh
-RUN_BROWSER_TESTS=1 pytest -q tests/test_mobile_navigation_browser.py tests/test_navigation_theme_browser.py tests/test_workflow_browser.py
+RUN_BROWSER_TESTS=1 pytest -q tests/e2e/test_mobile_navigation_browser.py tests/e2e/test_navigation_theme_browser.py tests/e2e/test_workflow_browser.py
 ```
 
 On this macOS environment, Chromium and WebKit require permission to launch outside the

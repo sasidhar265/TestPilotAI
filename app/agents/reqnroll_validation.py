@@ -6,7 +6,7 @@ This is a static completeness check, not a substitute for compiling the target p
 import re
 from typing import TYPE_CHECKING
 
-from app.automation_style import step_style_findings
+from automation.generators.automation_style import step_style_findings
 
 if TYPE_CHECKING:
     from app.agents.reqnroll_step_definition_agent import StepDefinitionArtifact

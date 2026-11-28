@@ -4,14 +4,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.agent_instructions import load_agent_instructions
+from app.agents.agent_instructions import load_agent_instructions
 from app.agents.artifact_runner import ArtifactGenerationRunner
 from app.agents.business_analyst import BusinessAnalystAgent
 from app.agents.runner import StructuredAgentDefinition
 from app.agents.workflow_agent import WorkflowAgent
-from app.config import Settings
-from app.models import GenerateRequest, GenerationTarget, ManualTestingType
-from app.observability import publish_lifecycle_event
+from app.core.config import Settings
+from app.core.observability import publish_lifecycle_event
+from app.schemas.models import GenerateRequest, GenerationTarget, ManualTestingType
 from app.services.website_framework import build_website_framework, website_target
 
 

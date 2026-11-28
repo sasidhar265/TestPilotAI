@@ -9,29 +9,29 @@ install:
 	python3 -m pip install -e '.[dev]'
 
 lint:
-	ruff check app tests
+	ruff check app automation/generators automation/templates tests
 
 format-check:
-	ruff format --check app tests tools
+	ruff format --check app automation/generators automation/templates tests tools
 	$(PRETTIER) --check $(PRETTIER_SCOPE)
 	$(CSHARP_FORMAT) --verify-no-changes
 
 format:
-	ruff format app tests tools
+	ruff format app automation/generators automation/templates tests tools
 	$(PRETTIER) --write $(PRETTIER_SCOPE)
 	$(CSHARP_FORMAT)
 
 type:
-	mypy app
+	mypy app automation/generators
 
 audit:
 	pip-audit .
 
 test:
-	pytest --cov=app --cov-report=term-missing
+	pytest --cov=app --cov=automation.generators --cov-report=term-missing
 
 quality: format-check lint type audit test
-	python3 -m compileall -q app tests
+	python3 -m compileall -q app automation/generators automation/templates tests
 
 run:
 	uvicorn app.main:app --reload

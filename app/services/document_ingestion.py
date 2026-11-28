@@ -10,7 +10,7 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from app.agents import AgentKind, FunctionalAgentDescriptor
-from app.models import GenerateRequest, TestFormat
+from app.schemas.models import GenerateRequest, TestFormat
 
 
 class DocumentIngestionError(ValueError):
@@ -192,11 +192,11 @@ class DocumentIngestionService:
     def _extract_image(self, content: bytes) -> str:
         from PIL import Image
 
-        with Image.open(BytesIO(content)) as image:
-            image.verify()
-        with Image.open(BytesIO(content)) as image:
+        with Image.open(BytesIO(content), formats=["PNG", "JPEG"]) as image:
             if image.width * image.height > 40_000_000:
                 raise DocumentIngestionError("Image dimensions are too large to process safely.")
+            image.verify()
+        with Image.open(BytesIO(content), formats=["PNG", "JPEG"]) as image:
             if self._ocr is not None:
                 return self._ocr(image)
             try:

@@ -11,12 +11,20 @@ build/
 dist/
 output/
 *.egg-info/
-automation/Features/*.feature.cs
-automation/TestResults/Reports/*
-!automation/TestResults/Reports/README.md
+automation/frameworks/repository/Features/*.feature.cs
+automation/frameworks/repository/TestResults/Reports/*
+!automation/frameworks/repository/TestResults/Reports/README.md
 # Binary documents have their own authoring tools.
 *.pdf
 *.pptx
 *.xlsx
 *.docx
 *.zip
+
+# Prior checkout build artifacts
+automation/bin/
+automation/obj/
+automation/Features/*.feature.cs
+automation/TestResults/Reports/
+tests/csharp/bin/
+tests/csharp/obj/

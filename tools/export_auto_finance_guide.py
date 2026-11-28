@@ -144,29 +144,36 @@ def main() -> None:
         page.add_style_tag(content=PRINT_CSS)
         page.emulate_media(media="print")
         options = {
-            "format": "A4", "print_background": True, "display_header_footer": True,
+            "format": "A4",
+            "print_background": True,
+            "display_header_footer": True,
             "margin": {"top": "18mm", "bottom": "18mm", "left": "18mm", "right": "18mm"},
             "header_template": '<div style="font:8px Arial;color:#526b7b;width:100%;'
             'padding:0 18mm;">AUTO FINANCE · UK DOMAIN GUIDE</div>',
             "footer_template": '<div style="font:8px Arial;color:#526b7b;width:100%;'
             'padding:0 18mm;display:flex;justify-content:space-between;">'
-            '<span>Reference v1.0 · 13 October 2026</span><span>Page '
+            "<span>Reference v1.0 · 13 October 2026</span><span>Page "
             '<span class="pageNumber"></span> of <span class="totalPages"></span></span></div>',
         }
         draft = PdfReader(io.BytesIO(page.pdf(**options)))
         locations = locate_sections(draft, sections)
-        page.evaluate("""locations => document.querySelectorAll('.page-number').forEach(el =>
-          el.textContent = String(locations[el.dataset.section]+1))""", locations)
+        page.evaluate(
+            """locations => document.querySelectorAll('.page-number').forEach(el =>
+          el.textContent = String(locations[el.dataset.section]+1))""",
+            locations,
+        )
         final = PdfReader(io.BytesIO(page.pdf(**options)))
         if locate_sections(final, sections) != locations:
             raise RuntimeError("Contents pagination changed during final rendering")
         writer = PdfWriter(clone_from=final)
-        writer.add_metadata({
-            "/Title": "UK Auto Finance Domain Guide",
-            "/Author": "Auto Finance Quality",
-            "/Subject": "UK products, vehicle-to-contract journey and domain knowledge graph",
-            "/SourceSHA256": hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
-        })
+        writer.add_metadata(
+            {
+                "/Title": "UK Auto Finance Domain Guide",
+                "/Author": "Auto Finance Quality",
+                "/Subject": "UK products, vehicle-to-contract journey and domain knowledge graph",
+                "/SourceSHA256": hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
+            }
+        )
         for section in sections:
             writer.add_outline_item(section["title"], locations[section["id"]])
         with OUTPUT.open("wb") as output:

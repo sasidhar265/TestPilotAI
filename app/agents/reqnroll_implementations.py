@@ -3,8 +3,9 @@
 import json
 import re
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
+
+from automation import TEMPLATE_DIRECTORY
 
 _STRING = r'"(?:[^"<>]*|<[A-Za-z_][A-Za-z0-9_]*>)"'
 _INT = r"(?:\d+|<[A-Za-z_][A-Za-z0-9_]*>)"
@@ -114,7 +115,7 @@ def support_files(cases: list[Any]) -> list[tuple[str, str]]:
         f'        internal const string Json = @"{literal}";\n'
         "    }\n}\n"
     )
-    templates = Path(__file__).parent.parent / "templates" / "reqnroll"
+    templates = TEMPLATE_DIRECTORY / "reqnroll"
     return [
         ("TestContext/testcontext.cs", (templates / "testcontext.cs").read_text()),
         ("Utilities/ApprovedFixturesUtility.cs", source),

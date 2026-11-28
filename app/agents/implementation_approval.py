@@ -1,6 +1,6 @@
 """Keep the application validation decision explicit during code generation."""
 
-from app.agent_instructions import load_agent_section
+from app.agents.agent_instructions import load_agent_section
 from app.agents.test_case_validator import ValidationReport, ValidationSeverity
 
 

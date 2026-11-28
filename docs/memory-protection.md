@@ -34,7 +34,7 @@ destination is rejected. The maintenance CLI reads its key/retention from enviro
 not from `.env` or the application settings cache.
 
 ```sh
-python -m app.memory_admin migrate .agent-memory/test_suites.db --destination .agent-memory/test_suites.encrypted
+python -m app.services.memory_admin migrate .agent-memory/test_suites.db --destination .agent-memory/test_suites.encrypted
 ```
 
 Migration includes committed WAL data. Existing valid creation timestamps are used for retention;
@@ -53,8 +53,8 @@ recovery. File deletion alone does not guarantee erasure on SSDs, snapshots or m
 With the key and approved retention value in the operator environment:
 
 ```sh
-python -m app.memory_admin purge-expired .agent-memory/test_suites.encrypted
-python -m app.memory_admin erase .agent-memory/test_suites.encrypted --confirm
+python -m app.services.memory_admin purge-expired .agent-memory/test_suites.encrypted
+python -m app.services.memory_admin erase .agent-memory/test_suites.encrypted --confirm
 ```
 
 `erase` removes ALL suites, reviews, workflow caches, converted outputs/scenarios and C# caches
@@ -66,7 +66,7 @@ request requires locating those copies and applying the organisation's legal-hol
 ## Backup and recovery
 
 Stop writers and copy the encrypted snapshot to approved restricted backup storage. Do not use
-SQLite tools or `app.resilience backup` directly on this encrypted file. Back up the key through
+SQLite tools or `app.utils.resilience backup` directly on this encrypted file. Back up the key through
 a separate controlled recovery mechanism. To restore, copy into a NEW path and validate it with
 `purge-expired` using the matching key, then verify retrieval before changing the application path.
 Expired content is removed on opening a restored backup. Never restore legacy plaintext into a
@@ -87,7 +87,7 @@ required for retained backups. This release does not automate key-manager integr
 - 14 ReqnRoll scenarios were discovered and executed against an isolated localhost application
   with synthetic credentials, temporary stores and guest access configured. All passed, none
   skipped: 10 guest scenarios plus the existing 2 API and 2 security scenarios. Actual TRX output:
-  `automation/TestResults/Reports/privacy-controls/privacy-controls.trx`.
+  `automation/frameworks/repository/TestResults/Reports/privacy-controls/privacy-controls.trx`.
 - Changed Python files pass Ruff; `mypy app` passes. Repository-wide Ruff also reports existing
   issues in requirements validation, PDF export and workflow routes, outside this change.
 - The separate review-feedback suite has 4 passes and 8 failures because its generation tests lack

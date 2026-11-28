@@ -9,10 +9,10 @@ from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from app.agent_instructions import load_agent_section, with_runtime_guardrails
-from app.config import Settings
-from app.model_policy import COPILOT_MODEL
-from app.tls import configure_default_ca_bundle
+from app.agents.agent_instructions import load_agent_section, with_runtime_guardrails
+from app.core.config import Settings
+from app.core.model_policy import COPILOT_MODEL
+from app.core.tls import configure_default_ca_bundle
 
 OutputModel = TypeVar("OutputModel", bound=BaseModel)
 logger = logging.getLogger(__name__)

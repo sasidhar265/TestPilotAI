@@ -92,7 +92,7 @@ Request amounts and observed values can be decimal strings; responses contain de
 The calculation response includes conventions, precision, rounding, results and optional checks.
 Invalid input returns 422; a disabled/unreadable domain pack returns 503.
 
-Live API scenarios are in `automation/Features/AutoFinance.feature` with executable C#
+Live API scenarios are in `automation/frameworks/repository/Features/AutoFinance.feature` with executable C#
 bindings, a typed HttpClientFactory client, request builder, models, service and input vectors
 in the shared automation layout. `Input/FinanceCalculations.Json` contains explicitly synthetic,
 mathematically specified vectors for the reference calculator. They are not quotation requests,
@@ -104,10 +104,10 @@ For an isolated run in your configured environment:
 ```bash
 QUALITY_LIFECYCLE_BASE_URL=http://127.0.0.1:8000 \
 API_AUTH_TOKEN="$API_AUTH_TOKEN" \
-dotnet test automation/QualityLifecycle.Automation.csproj \
+dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj \
   --filter FullyQualifiedName~AutoFinance \
   --logger 'trx;LogFileName=AutoFinance.trx' \
-  --results-directory automation/TestResults/Reports/AutoFinance
+  --results-directory automation/frameworks/repository/TestResults/Reports/AutoFinance
 ```
 
 A signed `API_SESSION_COOKIE` is also supported; keep it outside tracked files.
@@ -138,7 +138,7 @@ required only to build the file, not when users download it. The PDF metadata re
 source HTML SHA-256 fingerprint for freshness checks.
 The guide is public-source reference material, not a live pricing catalogue or approved policy.
 The BA agent extracts eight reference sections from the canonical HTML through
-`app/domain_knowledge.py`; it uses the same visible text and source links without UI controls,
+`app/services/domain_knowledge.py`; it uses the same visible text and source links without UI controls,
 scripts or styles. Source IDs are `UK-AUTO-FINANCE:<section>`, with version, path and content
 fingerprints. They also enter the story agent's business-analysis context. This does not alter
 the configured market, approved rule catalogue, source baseline or saved coverage graph.

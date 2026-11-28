@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from app.models import TestSuite
+from app.schemas.models import TestSuite
 
 _ACTIVE: dict[str, dict[str, Any]] = {}
 
@@ -22,7 +22,7 @@ class DashboardStore:
 
     def start(self, operation: str) -> str:
         identifier = uuid4().hex
-        from app.observability import request_id_context
+        from app.core.observability import request_id_context
 
         _ACTIVE[identifier] = {
             "request_id": request_id_context.get(),
@@ -46,7 +46,7 @@ class DashboardStore:
             duration_ms=round((time.monotonic() - active["clock"]) * 1000),
             details=details or {},
         )
-        from app.observability import lifecycle_events
+        from app.core.observability import lifecycle_events
 
         if record["request_id"] != "-":
             record["events"] = lifecycle_events.read(record["request_id"], 0).get("events", [])
@@ -91,7 +91,7 @@ class DashboardStore:
             if item["path"] == str(self.path)
             and (operation is None or item["operation"] == operation)
         ]
-        from app.observability import lifecycle_events
+        from app.core.observability import lifecycle_events
 
         for item in active:
             if item["request_id"] != "-":

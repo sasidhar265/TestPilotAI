@@ -4,16 +4,14 @@ import base64
 import io
 import json
 import re
-from pathlib import Path
 from typing import Literal
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from pydantic import BaseModel, Field
 
-from app.automation_layout import folder_notes, validate_layout_paths
-from app.config import Settings
-from app.models import GenerateRequest
-from app.observability import publish_lifecycle_event
+from app.core.config import Settings
+from app.core.observability import publish_lifecycle_event
+from app.schemas.models import GenerateRequest
 from app.services.website_framework_assets import SUITES, page_assets
 from app.services.website_inspection import (
     WebsiteInspectionError,
@@ -21,8 +19,10 @@ from app.services.website_inspection import (
     WebsiteRequest,
     normalize_url,
 )
+from automation import TEMPLATE_DIRECTORY
+from automation.generators.automation_layout import folder_notes, validate_layout_paths
 
-TEMPLATES = Path(__file__).parents[1] / "templates" / "website_framework"
+TEMPLATES = TEMPLATE_DIRECTORY / "website_framework"
 
 
 def framework_target(request: GenerateRequest) -> str | None:

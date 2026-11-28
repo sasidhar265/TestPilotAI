@@ -8,16 +8,16 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.agent_instructions import load_agent_instructions, load_profile_instructions
 from app.agents import AgentKind, FunctionalAgentDescriptor
+from app.agents.agent_instructions import load_agent_instructions, load_profile_instructions
 from app.agents.runner import StructuredAgentDefinition
 from app.agents.validation_evidence import functionality, labels
-from app.config import Settings, get_settings
-from app.domain_profiles import baseline_bytes
-from app.models import GenerateRequest
-from app.observability import publish_lifecycle_event
-from app.uploaded_brd import verify_brd_receipt
-from app.workspace_policy import apply_rules
+from app.core.config import Settings, get_settings
+from app.core.observability import publish_lifecycle_event
+from app.schemas.models import GenerateRequest
+from app.services.domain_profiles import baseline_bytes
+from app.services.uploaded_brd import verify_brd_receipt
+from app.services.workspace_policy import apply_rules
 
 
 class BusinessSource(BaseModel):

@@ -11,7 +11,7 @@ const routes = __MOBILE_ROUTES__;
 const native = Capacitor.isNativePlatform();
 const originalFetch = window.fetch.bind(window);
 const page = document.body.dataset.mobilePage;
-const workspacePaths = new Set(["/", "/project-dashboard", "/progress", "/quality-lifecycle"]);
+const workspacePaths = new Set(__MOBILE_WORKSPACE_PATHS__);
 let banner;
 
 function notice(message) {
@@ -93,6 +93,22 @@ function localPage(url) {
   if (routes[url.pathname]) return `/${routes[url.pathname]}${url.search}${url.hash}`;
   return null;
 }
+
+document.addEventListener("submit", async (event) => {
+  if (event.target.id !== "logout-form") return;
+  event.preventDefault();
+  try {
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    if (!response.ok) {
+      notice("Sign out failed. Try again.");
+      return;
+    }
+    if (native) await clearExports();
+    location.replace("/login.html");
+  } catch {
+    // The shared request wrapper shows the connection error.
+  }
+});
 
 document.addEventListener(
   "click",
