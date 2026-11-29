@@ -198,12 +198,6 @@ class DomainProfileStore:
                 raise KnowledgeAgentError(
                     409, "The selected profile changed. Reload before applying"
                 )
-            if (
-                selection.profile != "auto-finance-quotation"
-                and profiles[selection.profile]["builtin"]
-                and not self.baseline_path(selection.profile).exists()
-            ):
-                self.write_baseline(selection.profile, {"sources": []})
             connection.execute(
                 "INSERT INTO domain_selection VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET "
                 "profile=excluded.profile,revision=excluded.revision",
@@ -231,8 +225,6 @@ class DomainProfileStore:
 def effective_settings(settings: Settings) -> Settings:
     storage = DomainProfileStore(settings.user_database_path)
     selection = storage.selection(settings.agent_profile)
-    if not selection["revision"]:
-        return settings
     identifier = selection["profile"]
     if identifier == "auto-finance-quotation":
         baseline = (
@@ -240,6 +232,8 @@ def effective_settings(settings: Settings) -> Settings:
             if settings.agent_profile == identifier
             else Path("workspace/requirements-baseline.json")
         )
+    elif not selection["revision"] and "requirements_baseline_path" in settings.model_fields_set:
+        baseline = settings.requirements_baseline_path
     else:
         baseline = storage.baseline_path(identifier)
     return settings.model_copy(
@@ -256,6 +250,11 @@ def baseline_bytes(settings: Settings) -> bytes:
     profile = DomainProfileStore(settings.user_database_path).custom(settings.agent_profile)
     if profile:
         return json.dumps(profile["baseline"], sort_keys=True).encode()
+    if settings.agent_profile != "auto-finance-quotation" and (
+        "requirements_baseline_path" not in settings.model_fields_set
+        or not settings.requirements_baseline_path.is_file()
+    ):
+        return b'{"sources":[]}'  # Built-in review guidance supplies no approved policy.
     return settings.requirements_baseline_path.read_bytes()
 
 
@@ -275,6 +274,28 @@ async def list_domain_profiles(settings: Config) -> dict[str, Any]:
         "profiles": storage.inventory(),
         "selection": storage.selection(settings.agent_profile),
         "finance_enabled": settings.auto_finance_domain_enabled,
+    }
+
+
+@router.get("/api/domain-profiles/active")
+async def active_domain_profile(settings: Config) -> dict[str, Any]:
+    storage = DomainProfileStore(settings.user_database_path)
+    identifier = settings.agent_profile
+    selection = storage.selection(identifier)
+    custom = storage.custom(identifier)
+    builtin = DIRECTORY / identifier / "profile.md"
+    name = (
+        custom["name"]
+        if custom
+        else builtin.read_text().splitlines()[0].removeprefix("# ")
+        if builtin.is_file()
+        else identifier
+    )
+    return {
+        "id": identifier,
+        "name": name,
+        "revision": f"{selection['revision']}:{custom['revision'] if custom else 0}",
+        "finance": settings.auto_finance_domain_enabled,
     }
 
 

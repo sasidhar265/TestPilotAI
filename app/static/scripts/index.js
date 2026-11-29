@@ -116,6 +116,8 @@ async function api(path, body, options = {}) {
   const managed = !options.requestId && options.trackLifecycle !== false,
     requestId = options.requestId || crypto.randomUUID(),
     headers = { "Content-Type": "application/json", "X-Request-ID": requestId };
+  if (window.workspaceDomain && (path.startsWith("/api/workflow/") || path === "/api/agent/run"))
+    headers["X-Domain-Profile"] = window.workspaceDomain.id;
   if (managed) startLifecycleFeed(requestId);
   let completion = "Completed";
   try {
@@ -291,7 +293,7 @@ function elapsed(ms) {
 }
 const generationStages = {
   orchestrate: {label: "Task orchestration", agent: "OrchestratorAgent", title: "Understanding your request", message: "Choosing the workflow for the outcome you asked for."},
-  "ba-review": {label: "BA review", agent: "BA Agent", title: "Reviewing BRD", message: "Assessing the BRD against available auto-finance knowledge."},
+  "ba-review": {label: "BA review", agent: "BA Agent", title: "Reviewing BRD", message: "Assessing the BRD against available domain knowledge."},
   stories: {
     label: "Story generation",
     agent: "Story Agent",
@@ -716,7 +718,7 @@ function renderGenerationOverview() {
 }
 $("generation-view-result").addEventListener("click", () => {
   const stage = generationResultSummary?.stage;
-  const view = stage === "ba-review" ? "requirements" : stage === "execution-plan" ? "execution" : stage;
+  const view = stage === "ba-review" ? "brd-validation" : stage === "execution-plan" ? "execution" : stage;
   hideGenerationOverlay();
   $("background-run-tray").hidden = true;
   if (view && window.navigateWorkspace) window.navigateWorkspace(window.workflowStageUrl(view), false);
@@ -929,11 +931,12 @@ function showFile(file) {
     file.size < 1048576
       ? `${Math.max(1, Math.round(file.size / 1024))} KB`
       : `${(file.size / 1048576).toFixed(1)} MB`;
-  $("source-state").textContent = "Document attached · ready to read";
+  $("source-state").textContent = "";
   $("description").closest(".textarea-wrap").classList.add("has-attachment");
-  $("status").textContent = `${file.name} attached. Select Run task when ready.`;
+  $("status").textContent = `${file.name} attached. Starting readiness review…`;
   syncGenerateAvailability();
   setSourceMenu(false);
+  window.dispatchEvent(new Event("brd-attached"));
 }
 function clearFile() {
   attachedFile = null;
@@ -997,7 +1000,10 @@ async function saveSharedRules(options = {}) {
   const response = await fetch("/api/workspace/rules", {
     method: "PUT",
     signal: options.signal,
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(window.workspaceDomain ? {"X-Domain-Profile": window.workspaceDomain.id} : {}),
+    },
     body: JSON.stringify({ business_rules: rules }),
   });
   if (!response.ok) throw await responseError(response);
@@ -1132,6 +1138,8 @@ $("generate-form").addEventListener("submit", async (e) => {
   } catch (error) {
     $("status").textContent = error.message;
     $("rule-control").open = true;
+    $("rule-save-state").textContent = error.message;
+    window.navigateWorkspace("/?view=brd-validation", false);
     generationSubmitPending = false;
     syncGenerateAvailability();
     return;
@@ -1490,19 +1498,21 @@ function renderStepDefinitions(artifact) {
 }
 let agentWorkflowRun = null;
 function renderAgentWorkflow() {
-  const run = agentWorkflowRun;
+  const validationView = document.body.dataset.qualityView === "brd-validation";
+  const run = agentWorkflowRun && (agentWorkflowRun.kind === "ba-review") === validationView ? agentWorkflowRun : null;
   const badge = document.querySelector(".agent-route-badge");
   const context = document.querySelector(".agent-route-orchestrator");
   badge.textContent = run ? run.status : "Ready";
   badge.dataset.status = run?.status || "ready";
   context.textContent = run ? run.status === "Running"
     ? "Updates reported by the running agents" : "Recorded activity for this finished operation"
-    : "Choose an action in Requirements";
+    : validationView ? "Choose a BRD validation action" : "Choose an action in Requirements";
   $("agent-workflow-summary").textContent = run
     ? generationStages[run.kind]?.label || "Agent operation"
-    : "Review the BRD or generate stories from the shared requirement source.";
-  const steps = run ? [...run.agents.values()] : [
+    : validationView ? "Review the BRD using the shared requirement source." : "Generate artifacts from the shared requirement source.";
+  const steps = run ? [...run.agents.values()] : validationView ? [
     {agent: "Review BRD", summary: "Senior business analyst reviews scope, domain knowledge and testability.", status: "Available"},
+  ] : [
     {agent: "Generate stories", summary: "Story Agent creates source-grounded stories and acceptance criteria.", status: "Available"},
   ];
   $("agent-workflow-steps").innerHTML = steps.length ? steps.map((event, index) => {
@@ -1575,8 +1585,9 @@ function finishAgentWorkflow(status) {
   renderAgentWorkflow();
 }
 window.addEventListener("workspace-role-ready", syncAgentWorkflow);
+renderAgentWorkflow();
 function selectedGenerationTarget() {
-  return $("output-target").value === "non_functional" ? "manual" : $("output-target").value;
+  return $("output-target").value === "non_functional" ? "manual" : $("output-target").value || "auto";
 }
 function syncManualTestingType() {
   const nonFunctional = $("output-target").value === "non_functional";
@@ -1600,7 +1611,7 @@ function syncManualTestingType() {
   if (typeof syncSuiteFileActions === "function") syncSuiteFileActions();
 }
 function automationControlsRestricted() {
-  const target = $("output-target").value;
+  const target = window.workspacePlannedTestOutput?.() || $("output-target").value;
   return target === "non_functional";
 }
 $("output-target").addEventListener("change", syncManualTestingType);
@@ -1634,7 +1645,7 @@ async function loadAvailableModels() {
       const selected = models.find((model) => model.model === select.value);
       select.dataset.access = selected.can_use ? "allowed" : "blocked";
       $("llm-model-status").textContent = selected.can_use
-        ? "Models that pass account access checks can generate. Usage limits can change."
+        ? ""
         : selected.reason;
       syncSelectedRuntimeDetails();
     } else {

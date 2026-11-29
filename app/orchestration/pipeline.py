@@ -85,7 +85,9 @@ class MultiAgentTestPipeline:
         return result
 
     async def _run(self, request: GenerateRequest) -> PipelineResult:
-        request = self.business_rules.enrich(request)
+        request = self.business_rules.enrich(
+            request, getattr(self.requirements_validator, "settings", None)
+        )
         targeted = self.storage.memory.latest_targeted_review(request)
         request = self.storage.memory.with_reviews(request)
         await self.requirements_validator.require(request)
@@ -260,7 +262,9 @@ class TestGenerationService:
         run_id = dashboard.start("test_generation")
         try:
             suite = await self.registry.get_test_design_agent().generate(
-                BusinessRulesAgent().enrich(expansion.request),
+                BusinessRulesAgent().enrich(
+                    expansion.request, getattr(self.requirements_validator, "settings", None)
+                ),
                 phase="expand",
                 existing_titles=expansion.existing_titles,
             )
@@ -287,7 +291,9 @@ class RequirementToTestCaseService:
         self.requirements_validator = requirements_validator or RequirementsValidationAgent()
 
     async def convert(self, request: GenerateRequest) -> TestSuite:
-        request = BusinessRulesAgent().enrich(request)
+        request = BusinessRulesAgent().enrich(
+            request, getattr(self.requirements_validator, "settings", None)
+        )
         await self.requirements_validator.require(request)
         known_suite = self.memory.get(request)
         if known_suite is not None:
@@ -300,7 +306,9 @@ class RequirementToTestCaseService:
         await self.requirements_validator.require(expansion.request)
         agent = self.registry.get_requirement_to_test_case_agent()
         return await agent.generate(
-            BusinessRulesAgent().enrich(expansion.request),
+            BusinessRulesAgent().enrich(
+                expansion.request, getattr(self.requirements_validator, "settings", None)
+            ),
             phase="expand",
             existing_titles=expansion.existing_titles,
         )

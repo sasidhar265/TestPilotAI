@@ -143,9 +143,9 @@ def test_ba_review_upload_summary_and_source_invalidation(provider):
         page.goto("http://localhost/")
         assert page.get_by_role("link", name="BA Agent", exact=True).count() == 0
         pw.expect(page.locator("h1")).to_have_text("Requirements")
-        pw.expect(page.locator("#ba-review")).to_be_visible()
+        pw.expect(page.locator("#ba-review")).to_be_hidden()
         workflow = page.locator(".agent-route-card")
-        pw.expect(workflow).to_contain_text("Review BRD")
+        pw.expect(workflow).to_contain_text("Generate stories")
         pw.expect(workflow).not_to_contain_text("ManualTestCaseGeneratorAgent")
         actions = page.locator("#test-studio .generation-actions > button:visible").evaluate_all(
             "elements => elements.map(element => { const r = element.getBoundingClientRect(); "
@@ -154,10 +154,11 @@ def test_ba_review_upload_summary_and_source_invalidation(provider):
         tops = [action["top"] for action in actions]
         assert max(tops) - min(tops) < 1
         assert all(action["height"] >= 44 for action in actions)
+        page.wait_for_function("() => !document.getElementById('llm-model').disabled")
         page.locator("#requirement-file").set_input_files(
             {"name": "BRD.txt", "mimeType": "text/plain", "buffer": b"Quotation deposit validation"}
         )
-        page.click("#ba-review")
+        pw.expect(page.locator("h1")).to_have_text("BRD validation")
         pw.expect(page.locator("#generation-overlay")).to_be_visible()
         pw.expect(page.locator("#generation-llm-provider")).to_have_text(
             "Codex CLI" if provider == "codex" else "OpenAI API"
@@ -197,7 +198,7 @@ def test_ba_review_upload_summary_and_source_invalidation(provider):
         )
         assert len(requests) == 1
         page.click("#background-generation-overlay")
-        page.evaluate("window.navigateWorkspace('/')")
+        page.evaluate("window.navigateWorkspace('/?view=brd-validation')")
         pending_reviews.pop().fulfill(json=report)
         pw.expect(page.locator("#ba-report")).to_be_visible()
         pw.expect(page.locator("#generation-validation-evidence")).to_contain_text(
@@ -246,6 +247,18 @@ def test_ba_review_upload_summary_and_source_invalidation(provider):
         pw.expect(page.locator(".ba-domain-validation")).to_contain_text("3 relevant guide topics")
         pw.expect(page.locator(".ba-alignment-summary")).to_contain_text("66.7%")
         pw.expect(page.locator(".ba-alignment-summary")).to_contain_text("Needs refinement")
+        alignment_cards = page.locator(".ba-alignment-summary article")
+        first, second = [card.bounding_box() for card in alignment_cards.all()]
+        assert first["y"] == second["y"]
+        assert first["width"] == second["width"]
+        assert first["height"] == second["height"]
+        page.set_viewport_size({"width": 390, "height": 844})
+        first, second = [card.bounding_box() for card in alignment_cards.all()]
+        assert first["x"] == second["x"]
+        assert first["width"] == second["width"]
+        assert second["y"] >= first["y"] + first["height"]
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.set_viewport_size({"width": 1440, "height": 1000})
         pw.expect(page.locator(".ba-domain-check")).to_have_count(3)
         topic = page.locator('[data-domain-topic="UK-AUTO-FINANCE:products"]')
         topic.locator("summary").click()
@@ -270,7 +283,7 @@ def test_ba_review_upload_summary_and_source_invalidation(provider):
         assert popup.value.locator("button").count() == 0
         popup.value.close()
         page.evaluate("window.navigateWorkspace('/auto-finance-guide')")
-        page.evaluate("window.navigateWorkspace('/?view=requirements')")
+        page.evaluate("window.navigateWorkspace('/?view=brd-validation')")
         pw.expect(page.locator("#ba-report")).to_be_visible()
         page.reload()
         pw.expect(page.locator("#ba-report")).to_be_visible()
@@ -285,25 +298,15 @@ def test_ba_review_upload_summary_and_source_invalidation(provider):
         restored_popup.value.close()
 
         pw.expect(page.locator("#ba-report")).to_be_visible()
+        page.get_by_role("button", name="Edit requirements").click()
         page.fill("#description", "Changed business requirements for a new document.")
         pw.expect(page.locator("#ba-report")).to_be_hidden()
         pw.expect(workflow.locator(".agent-route-badge")).to_have_text("Ready")
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        mobile_buttons = page.locator("#test-studio .generation-actions > button:visible")
-        mobile_actions = mobile_buttons.evaluate_all(
-            "elements => elements.map(element => { const r = element.getBoundingClientRect(); "
-            "return {left: r.left, width: r.width, top: r.top}; })"
-        )
-        assert len({round(action["left"]) for action in mobile_actions}) == 1
-        assert len({round(action["width"]) for action in mobile_actions}) == 1
-        assert mobile_actions[0]["top"] < mobile_actions[1]["top"]
-        page.locator("#requirement-file").set_input_files(
-            {"name": "BRD.txt", "mimeType": "text/plain", "buffer": b"Quotation deposit validation"}
-        )
-        page.locator("#file-remove").click()
         requests.clear()
         page.fill("#description", "")
+        page.get_by_role("tab", name="BRD validation").click()
         page.click("#ba-review")
         pw.expect(workflow.locator(".agent-route-badge")).to_have_text("Failed")
         pw.expect(workflow.locator(".agent-route-step")).to_have_count(0)

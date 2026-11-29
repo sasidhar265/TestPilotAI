@@ -416,7 +416,7 @@ async def browser_logout() -> Response:
 @app.get("/", include_in_schema=False)
 async def index(request: Request) -> Response:
     if request.url.path == "/" and request.query_params.get("view") == "ba-agent":
-        return RedirectResponse("/?view=requirements", status_code=303)
+        return RedirectResponse("/?view=brd-validation", status_code=303)
     if not valid_session(
         request.cookies.get(SESSION_COOKIE, ""), settings_at_startup
     ) and valid_guest_session(request.cookies.get(GUEST_COOKIE, ""), settings_at_startup):
@@ -767,7 +767,7 @@ async def save_review_feedback(
         protection=settings.memory_protection,
     )
     try:
-        request = BusinessRulesAgent().enrich(review.request)
+        request = BusinessRulesAgent().enrich(review.request, settings)
         review_id = memory.save_review(request, review.suite, review.comments, review.test_case_id)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error

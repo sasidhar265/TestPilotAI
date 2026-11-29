@@ -754,6 +754,15 @@ def test_settings_custom_domain_profile_selection(live_page):
         "() => document.getElementById('domain-profile-status').textContent"
         ".startsWith('Applied ui-domain-')"
     )
+    page.goto(url + "/")
+    page.wait_for_function(
+        "() => document.getElementById('workspace-domain-profile').textContent === 'Service quality domain'"
+    )
+    assert not page.locator("#finance-explore").is_visible()
+    assert not page.locator(".finance-context-settings").is_visible()
+    page.get_by_role("tab", name="BRD validation").click()
+    page.locator("#rule-control > summary").click()
+    assert page.locator("#business-rules").is_visible()
     page.goto(url + "/knowledge-agents")
     wait_ready(page)
     assert identifier in page.locator("#ka-status").inner_text()
@@ -1051,11 +1060,18 @@ def test_requirements_source_and_test_options_survive_navigation(live_page, widt
     page.locator("#add-requirement-source").click()
     with page.expect_file_chooser() as picker:
         page.locator("#upload-zone").click()
+    page.route("**/api/workflow/requirements/document", lambda route: route.fulfill(
+        status=422, json={"detail": "Fixture document cannot be read."},
+    ))
     picker.value.set_files(
         {"name": "context.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 fixture"}
     )
+    page.wait_for_url(url + "/?view=brd-validation")
+    page.wait_for_function("() => document.getElementById('ba-status').textContent.includes('Fixture document')")
+    page.get_by_role("button", name="Edit requirements").click()
     request_text = "Use the supplied application requirements and acceptance criteria for testing."
     page.locator("#description").fill(request_text)
+    page.get_by_role("tab", name="Test planning").click()
     page.locator("#output-target").select_option("automation")
     page.locator("#manual-testing-type").select_option(testing_type)
     assert "context.pdf" in page.locator("#file-preview").inner_text()
@@ -1068,7 +1084,7 @@ def test_requirements_source_and_test_options_survive_navigation(live_page, widt
     assert page.locator("#output-target").input_value() == "automation"
     assert page.locator("#manual-testing-type").input_value() == testing_type
     assert page.locator("#llm-model").input_value() == "codex"
-    assert generation_requests == []
+    assert generation_requests == [url + "/api/workflow/requirements/document"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
@@ -1107,10 +1123,9 @@ def test_requirements_jira_import_and_story_generation(live_page):
     )
     assert "Use approved source evidence." in page.locator("#description").input_value()
     assert received == []
-    page.locator("#output-target").select_option("automation")
-    page.locator("#manual-testing-type").select_option("api")
-    page.locator("#generate").click()
-    page.wait_for_url(url + "/?view=stories")
+    page.get_by_role("tab", name="Stories").click()
+    page.locator("#stage-stories").click()
+    page.wait_for_function("() => document.getElementById('story-cards').textContent.includes('ST-001')")
     assert len(received) == 1
     assert received[0]["llm_model"] == "codex"
     assert received[0]["generation_target"] == "automation"
@@ -1124,6 +1139,7 @@ def test_requirements_test_choice_persists_on_reload(live_page):
     ready_workspace_provider(page)
     request_text = "Create UI coverage for the application's sign-in and recovery journeys."
     page.locator("#description").fill(request_text)
+    page.get_by_role("tab", name="Test planning").click()
     page.locator("#output-target").select_option("non_functional")
     page.locator("#output-target").select_option("automation")
     page.locator("#manual-testing-type").select_option("ui")
@@ -1134,11 +1150,30 @@ def test_requirements_test_choice_persists_on_reload(live_page):
     }""")
     page.reload()
     page.wait_for_function("() => document.getElementById('description').value.length > 0")
-    assert page.url == url + "/"
-    assert page.locator(".topbar h1").inner_text() == "Requirements"
+    assert page.url == url + "/?view=test-planning"
+    assert page.locator(".topbar h1").inner_text() == "Test planning"
     assert page.locator("#description").input_value() == request_text
     assert page.locator("#output-target").input_value() == "automation"
     assert page.locator("#manual-testing-type").input_value() == "ui"
+
+
+def test_direct_test_request_prefills_partial_test_plan(live_page):
+    page, url = live_page
+    ready_workspace_provider(page)
+    page.route(
+        "**/api/workflow/intent",
+        lambda route: route.fulfill(json={
+            "workflow": "clarify", "summary": "The requested output is automated tests.",
+            "questions": ["Which testing type should this coverage use?"],
+            "generation_target": "automation", "testing_type": None,
+        }),
+    )
+    page.goto(url + "/")
+    page.locator("#description").fill("Generate automated tests for this requirement.")
+    page.locator("#generate").click()
+    page.locator("#task-interpretation").get_by_role("link", name="Open test planning").click()
+    assert page.locator("#output-target").input_value() == "automation"
+    assert page.locator("#manual-testing-type").input_value() == ""
 
 
 def test_requirements_failed_jira_import_keeps_input(live_page):
@@ -1178,12 +1213,15 @@ def test_requirements_review_failure_keeps_input_editable(live_page):
     page.locator("#description").fill(
         "Review supplied application requirements for missing acceptance criteria."
     )
+    page.get_by_role("tab", name="BRD validation").click()
     page.locator("#ba-review").click()
     page.wait_for_function(
         "() => document.getElementById('ba-status').textContent.includes('temporarily unavailable')"
     )
     assert len(received) == 1
     assert received[0]["llm_model"] == "codex"
+    assert page.url == url + "/?view=brd-validation"
+    page.get_by_role("button", name="Edit requirements").click()
     assert page.locator("#description").is_editable()
     assert page.url == url + "/"
 
@@ -1222,6 +1260,7 @@ def test_requirements_review_results_remain_scrollable(live_page):
     page.goto(url + "/")
     page.wait_for_function("() => !document.getElementById('llm-model').disabled")
     page.locator("#description").fill("Quotation requests must reject a negative deposit.")
+    page.get_by_role("tab", name="BRD validation").click()
     page.locator("#ba-review").click()
     page.wait_for_function("() => !document.getElementById('ba-report').hidden")
     assert page.locator("#ba-report").is_visible()

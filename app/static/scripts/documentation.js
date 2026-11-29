@@ -3,12 +3,12 @@
 const agentGuide = {
   "story-generator-agent": [
     "Creates user stories",
-    "Turns source requirements into reviewable stories, acceptance criteria and exact source excerpts in stage 2.",
+    "Turns source requirements into reviewable stories, acceptance criteria and exact source excerpts in Stories.",
     "Story design",
   ],
   "scenario-generator-agent": [
     "Designs story coverage",
-    "Creates format-neutral scenarios linked to each reviewed story and its acceptance criteria in stage 3.",
+    "Creates format-neutral scenarios linked to each reviewed story and its acceptance criteria in Scenarios.",
     "Scenario design",
   ],
   "input-agent": [

@@ -50,7 +50,14 @@
   const launcher = document.createElement("button");
   launcher.type = "button";
   launcher.className = "help-chat-launcher";
-  launcher.textContent = "?";
+  launcher.innerHTML = `<svg width="25" height="25" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M12 4v3M3 12h2m14 0h2"/>
+    <rect x="5" y="7" width="14" height="12" rx="4"/>
+    <path d="M9 12h.01m5.99 0h.01M10 16h4"/>
+    <circle cx="12" cy="3" r="1"/>
+  </svg>`;
   launcher.title = "Help chatbot";
   launcher.setAttribute("aria-label", "Help chatbot");
   launcher.setAttribute("aria-haspopup", "dialog");

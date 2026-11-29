@@ -18,3 +18,20 @@ Feature: Understand the requested task outcome
     Then the response status is 200
     And the selected task workflow is "clarify"
     And the task interpretation asks for clarification
+
+  @api
+  Scenario: TC-INTENT-004 - Infer test output and testing type from an explicit request
+    Given the Quality Lifecycle Studio is available
+    When I interpret the "automated-api" task prompt
+    Then the response status is 200
+    And the selected task workflow is "test-cases"
+    And the inferred test output is "automation" and the testing type is "api"
+
+  @api
+  Scenario: TC-INTENT-005 - Preserve known test output when testing type is missing
+    Given the Quality Lifecycle Studio is available
+    When I interpret the "missing-testing-type" task prompt
+    Then the response status is 200
+    And the selected task workflow is "clarify"
+    And the inferred test output is "automation" and the testing type remains unset
+    And the task interpretation asks for clarification

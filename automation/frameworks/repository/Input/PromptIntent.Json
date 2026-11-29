@@ -4,11 +4,19 @@
     "llm_model": "codex"
   },
   "test-cases": {
-    "description": "Write manual test cases for the supplied requirement: a signed-in user can search available jobs by title. Produce test cases directly, without creating user stories.",
+    "description": "Write manual UI test cases for the supplied requirement: a signed-in user can search available jobs by title. Produce test cases directly, without creating user stories.",
     "llm_model": "codex"
   },
   "ambiguous": {
     "description": "A signed-in user can search available jobs by title.",
+    "llm_model": "codex"
+  },
+  "automated-api": {
+    "description": "Generate automated API test cases for the supplied requirement: an authenticated search endpoint accepts a job title and returns matching jobs.",
+    "llm_model": "codex"
+  },
+  "missing-testing-type": {
+    "description": "Generate automated test cases for this requirement: signed-in users can search for jobs by title. The target interface is unspecified.",
     "llm_model": "codex"
   }
 }

@@ -51,6 +51,21 @@ class CycleInput(Input):
     assignments: dict[str, Text]
 
 
+class CompletionInput(Input):
+    evidence_version: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+    exit_criteria: Text
+    criteria_status: Literal["met", "not_met"]
+    residual_risks: Text
+    recommendation: Literal["proceed", "hold"]
+    rationale: Text
+
+    @model_validator(mode="after")
+    def require_met_criteria_for_proceed(self) -> "CompletionInput":
+        if self.recommendation == "proceed" and self.criteria_status != "met":
+            raise ValueError("A proceed recommendation requires met exit criteria")
+        return self
+
+
 class StepEvidence(Input):
     step: int = Field(ge=1)
     status: Literal["passed", "failed", "blocked", "not-run"]

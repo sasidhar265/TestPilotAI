@@ -15,6 +15,12 @@ public sealed class PromptIntentService(ApiService api)
         Assert.That(result.RootElement.GetProperty("workflow").GetString(), Is.EqualTo(workflow));
         Assert.That(result.RootElement.GetProperty("summary").GetString(), Is.Not.Empty);
     }
+    public void AssertTestOptions(string output, string? type)
+    {
+        using var result = JsonDocument.Parse(api.ResponseBody);
+        Assert.That(result.RootElement.GetProperty("generation_target").GetString(), Is.EqualTo(output));
+        Assert.That(result.RootElement.GetProperty("testing_type").GetString(), Is.EqualTo(type));
+    }
     public void AssertQuestions()
     {
         using var result = JsonDocument.Parse(api.ResponseBody);

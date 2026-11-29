@@ -889,7 +889,9 @@ The `/api/stlc` API exposes requirement versions, baselines, suite versions, cyc
 attempts, imports, defects, Jira actions and reviewed bundle export. Audit actors come from
 the signed-in session; bearer-token calls are identified as `api-service`. Open local
 installations record `local-development`. Lifecycle snapshots and audit history survive
-application restarts. Formal closure/sign-off and multi-framework CI remain subsequent work.
+application restarts. Test completion records a test lead or administrator’s recommendation
+against the selected cycle’s current evidence. A later attempt or defect update marks the
+prior recommendation as out of date. Multi-framework CI remains subsequent work.
 
 ## Shared automation framework structure
 
@@ -1065,7 +1067,19 @@ Workspace navigation groups related tools under expandable parents. Knowledge co
 
 Quality workspace has focused Requirements (`/`), Stories (`/?view=stories`), Scenarios (`/?view=scenarios`), Test cases (`/?view=test-cases`) and Automation packs (`/?view=automation`) views. Switching these views, including browser back/forward, retains the current in-memory drafts, approvals and suite. The Execution view (`/?view=execution`) shows the active suite execution plan and results. Progress & execution (`/progress`) contains Execution intelligence and execution history; the product explorer lives under Auto finance → Products (`/products`), and application usage has its own Usage page (`/usage`). Reloading the application does not persist in-memory drafts.
 
-Requirements exposes senior auto-finance BRD review alongside story generation using one shared text, document or Jira source. The review shows a summary, eight review areas, prioritized findings, owner questions and knowledge provenance. It uses approved baseline sources and domain rules, with reference-only catalogue context and exact quotation checks. Missing approved knowledge downgrades readiness; review does not grant business approval or assert regulatory compliance. The approved-source alignment check is available in Requirements, and downstream server gates remain. Reports are hidden when their source changes.
+BRD validation sits between Requirements and Stories. Attaching a document in Requirements automatically opens BRD validation and starts its readiness review. Use Review BRD to retry or review text or Jira input. The review uses the source supplied in Requirements. The review shows a summary, eight review areas, prioritized findings, owner questions and knowledge provenance. It uses approved baseline sources and domain rules, with reference-only catalogue context and exact quotation checks. Missing approved knowledge downgrades readiness; review does not grant business approval or assert regulatory compliance. Use BRD validation to run the approved-source alignment check, review findings and download a proposed BRD when an uploaded document is blocked. Reports are hidden when their source changes.
+
+After Stories, **Test planning** captures test output, testing type, scope, risks and priorities, and exit criteria
+for the current browser workspace draft. Review the plan when designing Scenarios.
+For automated suites, prepare **Automation packs** before **Execution**. Manual suites go
+directly to **Execution**, including for functional testers. Confirm suite review, build,
+environment, and approved test data in the workspace before recording manual results or running
+automation. The readiness confirmation belongs to the active workspace suite.
+
+**Test completion** uses saved versioned cycles managed by the lifecycle API. Select a cycle
+to review coverage, results, and open defects. A test lead or administrator can record an
+exit-criteria assessment, residual risks, and a proceed or hold recommendation. The workspace
+draft's exit criteria can be copied into the selected cycle's recommendation after review.
 
 Functional scenario and test-case generation uses a senior test analyst lens, with BRD/story
 traceability, risk-based coverage and observable expected results. Automation scenarios, C#
@@ -1204,6 +1218,18 @@ Profiles and the active selection persist in `domain_profiles.db` beside the use
 database. Include this file alongside `knowledge_agents.db` in deployment backups.
 These settings are workspace-wide and require administrator access to change.
 
+The built-in **Generic IT**, **Banking** and **Insurance** profiles provide starting guidance.
+Banking and Insurance include reference review topics. Supply approved policy in a custom
+profile baseline when the project needs an authoritative source. The built-in profiles
+leave company-specific policies and thresholds to the business owner.
+
+BRD validation uses common review areas across domains and records the domain profile alongside
+the knowledge fingerprint in the report. Auto Finance retains its specialist review areas and
+guide checks. Shared rules are scoped to the active profile. Existing Auto Finance rules stay in
+their Markdown section and other profiles store rules in `profile-rules/` beside the user
+database. Include that directory in backups. Workspace drafts are also scoped by profile and
+revision. Reopen the workspace after a profile change to load the corresponding draft.
+
 The browser regression suite uses a temporary database and real local application:
 
 ```bash
@@ -1232,8 +1258,9 @@ AI Assure contains coverage/traceability and AI usage. Administration contains
 user management (administrators only), guides and API documentation.
 
 **Requirements** is the home page at `/` and opens after login for every role.
-Paste requirements or add a document or Jira source, choose the available test output,
-testing type and AI provider, then review the BRD or generate stories. Drafts remain
+Paste requirements or add a document or Jira source, choose an AI provider, then review the BRD or
+generate stories. Choose test output and testing type in Test planning before generating scenarios.
+Direct requests can specify the intended output and testing type in the prompt. Drafts remain
 available while navigating the workspace. Settings remains the gear beside the
 profile button.
 

@@ -15,11 +15,14 @@
     plan: null,
     runReport: null,
     stage: 1,
+    testPlan: null,
+    readiness: null,
   };
   let savedBaReport = null;
   let savedRequirementsReport = null;
   let cachedIntent = null;
   let websiteSource = null;
+  const stages = new Map(window.workflowStages.map(({id, view}) => [view, id]));
   const tabs = [...document.querySelectorAll("[data-stage]")];
   const workspace = document.querySelector(".stage-workspace");
   workspace.before(document.querySelector(".studio-layout"));
@@ -29,21 +32,21 @@
     $("status").textContent = message;
   };
   function show(stage, focus = true) {
-    const view = window.workflowStages[stage - 1].view;
+    const view = window.workflowStages.find(({id}) => id === stage).view;
     const targetUrl = window.workflowStageUrl(view);
     if (window.roleCanNavigate && !window.roleCanNavigate(targetUrl)) return;
     if (window.navigateWorkspace && (location.pathname !== "/" || document.body.dataset.qualityView !== view)) {
       window.navigateWorkspace(targetUrl, focus);
-      if (focus) tabs[stage - 1].focus({ preventScroll: true });
+      if (focus) $(`stage-tab-${stage}`).focus({ preventScroll: true });
       return;
     }
     state.stage = stage;
     workspace.hidden = stage === 1 || stage === 6;
-    tabs.forEach((tab, index) => {
-      const active = index + 1 === stage;
+    tabs.forEach((tab) => {
+      const active = Number(tab.dataset.stage) === stage;
       tab.setAttribute("aria-selected", String(active));
       tab.tabIndex = active ? 0 : -1;
-      const panel = $(`stage-panel-${index + 1}`);
+      const panel = $(`stage-panel-${tab.dataset.stage}`);
       if (panel) panel.hidden = !active;
       if (active && focus) tab.focus({ preventScroll: true });
       const strip = tab.parentElement;
@@ -55,18 +58,21 @@
       }
     });
     if (stage === 5 && suite) {
-      work("Loading feature execution plan…", refreshExecution, "execution-plan");
+      if (!$("stage-manual").children.length) manualMarkup();
+      if (canRunAutomation() && hasAutomationCases())
+        work("Loading feature execution plan…", refreshExecution, "execution-plan");
+      sync();
     }
   }
-  tabs.forEach((tab, index) => {
-    tab.onclick = () => show(index + 1, false);
+  tabs.forEach((tab) => {
+    tab.onclick = () => show(Number(tab.dataset.stage), false);
     tab.onkeydown = (event) => {
       const available = tabs.filter(item => !item.hasAttribute("data-role-hidden"));
       const position = available.indexOf(tab);
       const next = { ArrowRight: (position + 1) % available.length, ArrowLeft: (position + available.length - 1) % available.length, Home: 0, End: available.length - 1 }[event.key];
       if (next !== undefined) {
         event.preventDefault();
-        show(tabs.indexOf(available[next]) + 1);
+        show(Number(available[next].dataset.stage));
       }
     };
   });
@@ -92,6 +98,90 @@
       }[String(value).toLowerCase()] || "unknown"
     );
   }
+  const canRunAutomation = () => window.workspaceCapabilities?.automation ?? true;
+  const hasAutomationCases = () => suite?.test_cases.some(item => item.execution_mode === "automation");
+  const readinessFields = ["execution-build", "execution-environment", "execution-suite-reviewed", "execution-data-ready"];
+  const planFields = ["plan-scope", "plan-risks", "plan-exit-criteria"];
+  function readReadiness() {
+    return {
+      build: $("execution-build").value.trim(),
+      environment: $("execution-environment").value.trim(),
+      reviewed: $("execution-suite-reviewed").checked,
+      dataReady: $("execution-data-ready").checked,
+    };
+  }
+  function isExecutionReady() {
+    return state.readiness && Object.entries(readReadiness()).every(
+      ([key, value]) => state.readiness[key] === value,
+    );
+  }
+  function restoreReadiness() {
+    const {build = "", environment = "", reviewed = false, dataReady = false} = state.readiness || {};
+    $("execution-build").value = build;
+    $("execution-environment").value = environment;
+    $("execution-suite-reviewed").checked = reviewed;
+    $("execution-data-ready").checked = dataReady;
+    syncReadiness();
+  }
+  function syncReadiness() {
+    $("execution-readiness-form").hidden = !suite;
+    const ready = isExecutionReady();
+    $("execution-readiness-status").textContent = ready
+      ? `Ready for ${state.readiness.build} in ${state.readiness.environment}.`
+      : "Confirm the reviewed suite, target and test data before recording results or running tests.";
+    const manual = $("save-stage-manual");
+    if (manual) manual.disabled = state.busy || !ready;
+    $("stage-run").disabled = state.busy || !ready || !state.plan?.ready || !canRunAutomation();
+  }
+  readinessFields.forEach(id => $(id).addEventListener("input", syncReadiness));
+  $("execution-readiness-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (!suite || state.busy) return;
+    const readiness = readReadiness();
+    if (!readiness.build || !readiness.environment || !readiness.reviewed || !readiness.dataReady) {
+      $("execution-readiness-status").textContent = "Enter a build and environment and confirm both checks.";
+      return;
+    }
+    if (state.readiness && (state.readiness.build !== readiness.build || state.readiness.environment !== readiness.environment)) {
+      executionSummary = null;
+      state.runReport = null;
+      $("stage-execution-results").replaceChildren();
+      manualMarkup();
+    }
+    state.readiness = readiness;
+    sync();
+    saveWorkspaceDraft();
+  });
+  $("test-planning-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (state.busy || activeGeneration) return;
+    const [scope, risks, exitCriteria] = planFields.map(id => $(id).value.trim());
+    if (!scope || !risks || !exitCriteria) {
+      $("test-plan-status").textContent = "Enter scope, risks and exit criteria.";
+      return;
+    }
+    const previous = state.testPlan;
+    const options = readTestOptions();
+    const previousOptions = previous?.options || sourceTestOptions(reviewSourceRequest);
+    const changed = previousOptions && (
+      previousOptions.output !== options.output || previousOptions.type !== options.type
+    );
+    state.testPlan = {scope, risks, exitCriteria, options};
+    if ((state.scenarios || suite) && (changed || (previous &&
+      (previous.scope !== scope || previous.risks !== risks)))) {
+      revision += 1;
+      savedRequirementsReport = null;
+      $("requirements-validation-report").hidden = true;
+      invalidate(3);
+      status("Test plan changed. Regenerate scenario coverage and review the new results.");
+    }
+    $("test-plan-status").textContent = "Test plan saved for this workspace draft.";
+    saveWorkspaceDraft();
+    sync();
+    show(3);
+  });
+  window.workspaceTestExitCriteria = () => state.testPlan?.exitCriteria || "";
+  window.workspacePlannedTestOutput = () => state.testPlan?.options?.output;
   function sync() {
     document.querySelector(".story-approval-toolbar").hidden = !state.stories;
     document.querySelector(".scenario-approval-toolbar").hidden = !state.scenarios;
@@ -108,7 +198,8 @@
     $("generate").disabled ||= state.busy;
     $("validate-requirements").disabled = state.busy || Boolean(activeGeneration);
     $("ba-review").disabled = state.busy || Boolean(activeGeneration);
-    $("stage-stories").disabled = state.busy || !state.request || Boolean(state.stories);
+    const hasStorySource = state.request || attachedFile || $("description").value.trim().length >= 10;
+    $("stage-stories").disabled = state.busy || Boolean(activeGeneration) || !hasStorySource || Boolean(state.stories);
     $("stage-stories").textContent = state.stories ? "Stories created ✓" : "Create stories →";
     $("stage-stories").title = state.stories
       ? "Stories are already created. Change the requirements to create new stories."
@@ -153,7 +244,17 @@
     $("story-jira-open").disabled = state.busy || !selectedApprovedStories().length;
     $("stories-accepted-by").disabled = state.busy;
     $("stage-scenarios").disabled =
-      state.busy || !state.storiesReviewed || Boolean(state.scenarios);
+      state.busy || !state.storiesReviewed || !state.testPlan || Boolean(state.scenarios);
+    syncTestOptionsSummary("scenario", state.testPlan ? state.testPlan.options || readTestOptions() : null);
+    syncTestOptionsSummary("case", suite && reviewSourceRequest
+      ? sourceTestOptions(reviewSourceRequest) : state.testPlan ? state.testPlan.options || readTestOptions() : null);
+    $("scenario-planning-link").hidden = Boolean(state.testPlan);
+    $("scenario-test-plan").hidden = !state.testPlan;
+    if (state.testPlan) {
+      $("scenario-plan-scope").textContent = state.testPlan.scope;
+      $("scenario-plan-risks").textContent = state.testPlan.risks;
+      $("scenario-plan-exit-criteria").textContent = state.testPlan.exitCriteria;
+    }
     $("stage-scenarios").textContent = state.scenarios
       ? "Scenarios created ✓"
       : "Create scenarios →";
@@ -176,8 +277,10 @@
     $("stage-cases").disabled = state.busy || !state.scenariosReviewed || Boolean(suite);
     $("stage-cases").textContent = suite ? "Test cases created ✓" : "Create test cases →";
     $("review-cases").disabled = state.busy || !suite;
-    $("stage-refresh-execution").disabled = state.busy || !suite;
-    $("stage-run").disabled = state.busy || !state.plan?.ready;
+    $("review-cases").textContent = hasAutomationCases() && canRunAutomation()
+      ? "Prepare automation pack →" : "Continue to execution →";
+    $("stage-refresh-execution").disabled = state.busy || !hasAutomationCases();
+    syncReadiness();
     const outputCounts = [
       null,
       state.stories?.stories.length,
@@ -185,12 +288,13 @@
       suite?.test_cases.length,
       null,
     ];
-    tabs.forEach((tab, i) => {
+    tabs.forEach((tab) => {
+      const i = Number(tab.dataset.stage) - 1;
       const badge = tab.querySelector(".stage-count");
       badge.hidden = outputCounts[i] == null;
       badge.textContent = outputCounts[i] ?? "";
     });
-    tabs.forEach((tab, i) =>
+    tabs.forEach((tab) =>
       tab.classList.toggle(
         "complete",
         Boolean(
@@ -200,14 +304,15 @@
             state.scenariosReviewed,
             suite,
             executionSummary || state.runReport,
-          ][i],
+            null,
+            savedBaReport || savedRequirementsReport?.status === "aligned",
+            state.testPlan,
+          ][Number(tab.dataset.stage) - 1],
         ),
       ),
     );
   }
   function invalidate(from) {
-    savedRequirementsReport = null;
-    $("requirements-validation-report").hidden = true;
     if (from <= 1) state.request = null;
     if (from <= 2) {
       state.stories = null;
@@ -236,6 +341,8 @@
       );
     }
     suite = null;
+    state.readiness = null;
+    restoreReadiness();
     validationReport = null;
     reviewSourceRequest = null;
     executionSummary = null;
@@ -247,13 +354,19 @@
     $("stage-manual").replaceChildren();
     $("stage-execution-list").replaceChildren();
     $("stage-execution-results").replaceChildren();
-    $("stage-execution-reason").textContent = "Create test cases in stage 4 first.";
+    $("stage-execution-reason").textContent = "Create test cases first.";
     sync();
   }
   let revision = 0;
   let latestBrdText = null;
+  let pendingBrdReview = null;
   function sourceChanged() {
+    if (activeGeneration?.automaticBrd && activeGeneration.automaticBrd !== attachedFile)
+      void activeGeneration.cancel();
     cachedIntent = null;
+    state.testPlan = null;
+    planFields.forEach(id => { $(id).value = ""; });
+    $("test-plan-status").textContent = "";
     if (window.generatedSuitePack) resetSuiteFiles();
     else window.clearWebsiteFramework?.();
     document.getElementById("task-interpretation")?.remove();
@@ -266,7 +379,10 @@
     $("ba-report").hidden = true;
     $("ba-status").textContent = "Source changed. Run BA review again for the current input.";
     $("requirements-validation-report").hidden = true;
-    if (!state.request && !suite) return;
+    if (!state.request && !suite) {
+      sync();
+      return;
+    }
     invalidate(1);
     status("Input changed. Select Run task to start again with the current task.");
   }
@@ -280,12 +396,10 @@
   ["finance-domain-product", "finance-domain-journey"].forEach((id) =>
     $(id)?.addEventListener("change", sourceChanged),
   );
-  ["output-target", "manual-testing-type", "llm-model"].forEach((id) =>
-    $(id).addEventListener("change", () => {
-      revision += 1;
-      invalidate(4);
-    }),
-  );
+  $("llm-model").addEventListener("change", () => {
+    if (!activeGeneration?.automaticBrd) revision += 1;
+    invalidate(4);
+  });
   async function work(message, task, kind = null) {
     if (state.busy || activeGeneration) return;
     const operation = kind
@@ -359,6 +473,7 @@
       state.busy = false;
       sync();
       if (operation && !operation.background) operation.initiator?.focus();
+      queueMicrotask(reviewAttachedBrd);
     }
   }
   const transportOptions = () =>
@@ -373,26 +488,60 @@
     if (path === "test-cases") recordSuiteValidation(result.validation, result.suite);
     return result;
   };
-  function requestOptions() {
-    const target = selectedGenerationTarget();
+  function readTestOptions() {
+    return {output: $("output-target").value, type: $("manual-testing-type").value};
+  }
+  function sourceTestOptions(source) {
+    if (!source) return null;
+    const type = source.manual_testing_type;
+    const output = ["performance", "database"].includes(type) ? "non_functional" : source.generation_target;
+    return {output, type};
+  }
+  function prefillTestOptions(intent) {
+    const {output, type} = sourceTestOptions({
+      generation_target: intent.generation_target,
+      manual_testing_type: intent.testing_type,
+    });
+    const outputControl = $("output-target");
+    if (intent.workflow === "clarify" && output === "auto" && type) outputControl.value = "";
+    if ([...outputControl.options].some(option => option.value === output)) {
+      outputControl.value = output;
+      syncManualTestingType();
+    }
+    const typeControl = $("manual-testing-type");
+    if ([...typeControl.options].some(option => option.value === type)) typeControl.value = type;
+    else if (intent.workflow === "clarify" && output !== "auto") typeControl.value = "";
+    saveWorkspaceDraft();
+  }
+  function requestOptions(source = state.request, options = state.testPlan?.options || readTestOptions()) {
+    const target = options.output === "non_functional" ? "manual" : options.output || "auto";
     return {
-      ...state.request,
+      ...source,
       ...sourceFinanceContext(),
       generation_target: target,
       output_format: target === "manual" ? "normal" : "bdd",
-      manual_testing_type: $("manual-testing-type").value,
+      manual_testing_type: options.type || "api",
       llm_model: $("llm-model").value || "auto-fallback",
     };
   }
+  function syncTestOptionsSummary(id, options) {
+    $(`${id}-test-options`).hidden = !options;
+    if (!options) return;
+    const output = [...$("output-target").options].find(option => option.value === options.output)?.text;
+    const testing = {api: "API testing", ui: "UI testing", performance: "Performance testing", database: "Database testing"};
+    $(`${id}-test-options-label`).textContent = [output, testing[options.type]].filter(Boolean).join(" · ");
+  }
   function sourceFinanceContext() {
-    if (websiteSource) return { finance_calculation: null, finance_product_id: null, finance_journey_ids: [] };
+    if (websiteSource || window.workspaceDomain?.finance === false) return { finance_calculation: null, finance_product_id: null, finance_journey_ids: [] };
     return {
       finance_calculation: window.financeCalculationContext?.() || null,
       finance_product_id: $("finance-domain-product")?.value || null,
       finance_journey_ids: $("finance-domain-journey")?.value ? [$("finance-domain-journey").value] : [],
     };
   }
-  async function readRequirementSource(current) {
+  async function readRequirementSource(current, {saveRules = true} = {}) {
+    await window.workspaceDomainReady;
+    current();
     let description = $("description").value.trim();
     let uploadedBrdText = null;
     let uploadedBrdReceipt = null;
@@ -414,13 +563,24 @@
     if (description.length > 30000)
       throw new Error("Split the requirements into batches of at most 30,000 characters.");
     current();
-    await resolveBusinessRules(transportOptions());
-    current();
+    let businessRules;
+    try {
+      if (saveRules) await resolveBusinessRules(transportOptions());
+      else await sharedRulesReady;
+      current();
+      businessRules = parseBusinessRules();
+    } catch (error) {
+      current();
+      $("rule-control").open = true;
+      $("rule-save-state").textContent = error.message;
+      show(stages.get("brd-validation"), false);
+      throw error;
+    }
     return {
       description,
       generation_target: selectedGenerationTarget(),
-      manual_testing_type: $("manual-testing-type").value,
-      business_rules: parseBusinessRules(),
+      manual_testing_type: $("manual-testing-type").value || "api",
+      business_rules: businessRules,
       llm_model: $("llm-model").value || "auto-fallback",
       additional_context: "",
       ...sourceFinanceContext(),
@@ -436,6 +596,7 @@
       `Returned alignment report: ${report.message} Regulatory compliance: ${report.regulatory_compliance || "not assessed"}.`,
       (report.sources || []).map((s) => `${s.title || s.id} · ${s.id} · v${s.version || "not supplied"}`));
     const panel = $("requirements-validation-report");
+    panel.closest("details").open = true;
     panel.hidden = false;
     panel.dataset.status = report.status;
     const brdText =
@@ -483,16 +644,13 @@
         }
       };
     }
-    if (report.status !== "aligned") {
-      state.plan = null;
-      sync();
-    }
+    if (report.status !== "aligned") state.plan = null;
+    sync();
   }
   window.addEventListener("requirements-validation", (event) => {
     renderRequirementsValidation(event.detail);
     if (event.detail.status === "blocked") {
-      window.navigateWorkspace("/?view=requirements", false);
-      $("requirements-validation-report").closest("details").open = true;
+      show(stages.get("brd-validation"), false);
     }
   });
   function renderBaReport(report) {
@@ -526,12 +684,14 @@
       <p>${esc(blockers)} blockers · ${esc(majors)} major findings · ${esc(report.open_questions.length)} open questions.</p>
       <p class="field-help">Based on the scoped BA outcome, review-area gaps and findings. This assesses requirements readiness, not commercial suitability or business approval.</p>
       ${knowledgeIncomplete ? "<p class='field-help'>Knowledge limitations remain; even 100% alignment is limited to the available references.</p>" : ""}</article></div></section>`;
-    const domainHtml = `<section class="ba-domain-validation" aria-label="Auto-finance domain validation report">
-      <div class="panel-head"><h3>Auto-finance domain validation</h3><div class="story-review-actions"><button type="button" class="secondary" id="open-ba-validation-report">Open report ↗</button><button type="button" class="secondary" id="download-ba-validation-report">Download HTML report</button></div></div>
-      ${domain ? `<p><strong>${esc(label(domain.status))}</strong> · ${esc(domain.topics_reviewed)} relevant guide topics assessed.</p>
+    const financeReview = !report.domain_profile || report.domain_profile === "auto-finance-quotation";
+    const domainTitle = financeReview ? "Auto-finance domain validation" : "Domain review";
+    const domainHtml = `<section class="ba-domain-validation" aria-label="${domainTitle}">
+      <div class="panel-head"><h3>${domainTitle}</h3><div class="story-review-actions"><button type="button" class="secondary" id="open-ba-validation-report">Open report ↗</button><button type="button" class="secondary" id="download-ba-validation-report">Download HTML report</button></div></div>
+      ${domain ? `<p><strong>${esc(label(domain.status))}</strong> · ${esc(domain.topics_reviewed)} relevant ${financeReview ? "guide topics" : "domain topics"} assessed.</p>
       <div class="ba-domain-metrics"><span>${esc(domain.covered)} covered</span><span>${esc(domain.gaps)} gaps</span><span>${esc(domain.conflicts)} potential conflicts</span><span>${esc(domain.not_applicable)} outside scope</span></div>` : "<p>No domain validation summary was returned. Run BA review again for topic-level validation.</p>"}
-      <p class="field-help">Uses the same reference content as the UK finance guide. Public guidance identifies review questions; approved business policies retain their separate authority.</p>
-      <p class="field-help">Review product: ${esc(report.domain_scope?.product || "Unspecified")} · Vehicle: ${esc(report.domain_scope?.vehicle_condition || "Unspecified")} · Functionality: ${esc(report.domain_scope?.journeys?.join(", ") || "Unspecified")}</p>
+      ${financeReview ? `<p class="field-help">Uses the same reference content as the UK finance guide. Public guidance identifies review questions; approved business policies retain their separate authority.</p>
+      <p class="field-help">Review product: ${esc(report.domain_scope?.product || "Unspecified")} · Vehicle: ${esc(report.domain_scope?.vehicle_condition || "Unspecified")} · Functionality: ${esc(report.domain_scope?.journeys?.join(", ") || "Unspecified")}</p>` : ""}
       <details class="ba-scope-summary"><summary>Scope used for this review</summary>${list(report.domain_scope?.scope_basis || [])}<p>Excluded functionality is not reported as missing.</p>${list(report.domain_scope?.excluded_journeys || [])}</details>
       ${domainChecks.map(check => `<details class="ba-domain-check" data-domain-topic="${esc(check.topic_id)}"><summary><span class="chip">${esc(label(check.status))}</span> ${esc(sourceMap.get(check.topic_id)?.title || check.topic_id)}</summary>
         <p><strong>Points considered:</strong> ${esc(check.reason)}</p><p><strong>Recommendation:</strong> ${esc(check.recommendation)}</p>
@@ -574,24 +734,40 @@
       const url = URL.createObjectURL(new Blob([html], {type:"text/html;charset=utf-8"}));
       const link = document.createElement("a"); link.href = url;
       if (openInTab) { link.target = "_blank"; link.rel = "noopener"; }
-      else link.download = "BA-auto-finance-validation-report.html";
+      else link.download = "BA-validation-report.html";
       link.click(); setTimeout(() => URL.revokeObjectURL(url), openInTab ? 60000 : 1000);
     };
     $("download-ba-validation-report").onclick = () => exportReport(false);
     $("open-ba-validation-report").onclick = () => exportReport(true);
   }
-  $("ba-review").onclick = () => work("BA Agent is reviewing the BRD…", async (current) => {
-    $("ba-report").hidden = true;
-    $("ba-status").textContent = "BA Agent is reviewing scope, domain knowledge and testability…";
-    const source = await readRequirementSource(current);
-    try {
-      const report = await post("ba-review", {...source, llm_model: $("llm-model").value || "auto-fallback"});
-      current(); renderBaReport(report);
-    } catch (error) {
-      $("ba-status").textContent = error.message;
-      throw error;
-    }
-  }, "ba-review");
+  function reviewBrd(attachment = null) {
+    return work("BA Agent is reviewing the BRD…", async (current) => {
+      activeGeneration.automaticBrd = attachment;
+      $("ba-report").hidden = true;
+      $("ba-status").textContent = "BA Agent is reviewing scope, domain knowledge and testability…";
+      const source = await readRequirementSource(current, {saveRules: !attachment});
+      const report = await post("ba-review", source);
+      current();
+      renderBaReport(report);
+      status($("ba-status").textContent);
+    }, "ba-review");
+  }
+
+  function reviewAttachedBrd() {
+    if (!pendingBrdReview || state.busy || activeGeneration) return;
+    const attachment = pendingBrdReview;
+    pendingBrdReview = null;
+    if (attachment !== attachedFile) return;
+    show(stages.get("brd-validation"));
+    void reviewBrd(attachment);
+  }
+
+  window.addEventListener("brd-attached", () => {
+    if (document.body.dataset.guest === "true") return;
+    pendingBrdReview = attachedFile;
+    reviewAttachedBrd();
+  });
+  $("ba-review").onclick = () => reviewBrd();
   $("validate-requirements").onclick = () =>
     work("Validating business alignment…", async (current) => {
       $("requirements-validation-report").hidden = true;
@@ -616,6 +792,12 @@
     for (const question of intent.questions || []) {
       const item = document.createElement("p"); item.textContent = question; panel.append(item);
     }
+    if (intent.questions?.length && window.roleCanNavigate?.("/?view=test-planning") !== false) {
+      const link = document.createElement("a");
+      link.href = "/?view=test-planning";
+      link.textContent = "Open test planning";
+      panel.append(link);
+    }
     $("generate-form").after(panel);
   }
   window.handlePromptOutcome = (outcome) => {
@@ -627,6 +809,7 @@
       window.renderWebsiteFramework(outcome.result);
     } else if (outcome.intent.workflow === "business-analysis") {
       renderBaReport(outcome.result);
+      show(stages.get("brd-validation"), false);
       status("Requirements review ready.");
     } else if (outcome.intent.workflow === "stories") {
       state.request = outcome.source_request;
@@ -652,23 +835,28 @@
         async (current) => {
           const source = await readRequirementSource(current);
           status("Orchestrator is understanding the requested outcome…");
-          const intentKey = JSON.stringify(source);
+          const intentSource = state.testPlan?.options ? requestOptions(source) : {...source, generation_target: "auto"};
+          const intentKey = JSON.stringify(intentSource);
           const intent = cachedIntent?.key === intentKey
-            ? cachedIntent.intent : await post("intent", source);
+            ? cachedIntent.intent : await post("intent", intentSource);
           current();
           cachedIntent = { key: intentKey, intent };
           renderIntent(intent);
+          if (intent.workflow === "test-cases" || intent.workflow === "clarify") prefillTestOptions(intent);
           if (intent.workflow === "clarify" || intent.questions.length) {
             status(intent.questions.join(" ") || intent.summary);
             return;
           }
-          source.generation_target = intent.generation_target;
-          source.manual_testing_type = intent.testing_type;
+          if (intent.generation_target && intent.generation_target !== "auto")
+            source.generation_target = intent.generation_target;
+          if (intent.testing_type) source.manual_testing_type = intent.testing_type;
           if (intent.workflow !== "stories") {
             invalidate(1);
             if (intent.workflow === "business-analysis") {
-              renderBaReport(await post("ba-review", source));
+              const report = await post("ba-review", source);
               current();
+              renderBaReport(report);
+              if (!activeGeneration?.background) show(stages.get("brd-validation"), false);
               status("Requirements review ready.");
             } else {
               const result = await (await api("/api/agent/run", {
@@ -1001,7 +1189,7 @@
     state.scenariosReviewed = true;
     sync();
     show(4);
-    status("Scenarios reviewed. Create test cases using your requirements-stage choices.");
+    status("Scenarios reviewed. Create test cases using the saved test plan.");
   };
   function discardScenarioEdits(card) {
     if (state.busy) return;
@@ -1073,13 +1261,15 @@
     }
   });
   $("stage-stories").onclick = () => {
-    if (state.busy || !state.request || allStoriesAccepted()) return;
+    if (state.busy || activeGeneration || state.stories) return;
     return work(
       "Story Agent is converting requirements into stories…",
       async (current) => {
-        const result = await post("stories", requestOptions());
+        const source = state.request || await readRequirementSource(current);
+        const result = await post("stories", requestOptions(source));
         current();
         invalidate(2);
+        state.request = source;
         state.stories = result;
         if (result.generation_source === "organizational-memory") {
           showKnowledgeNotice({ ...result, knowledge_stage: "stories" });
@@ -1094,13 +1284,14 @@
     if (state.busy || !allStoriesAccepted()) return;
     state.storiesReviewed = true;
     sync();
-    show(3);
-    status("Stories reviewed. Create scenario coverage for these requirements.");
+    show(8);
+    status("Stories reviewed. Set the testing scope, risks and exit criteria.");
   };
   $("stage-scenarios").onclick = () =>
     work(
       "Scenario Agent is designing story coverage…",
       async (current) => {
+        if (!state.testPlan || !state.storiesReviewed) return;
         const result = await post("scenarios", {
           request: requestOptions(),
           stories: state.stories,
@@ -1147,7 +1338,7 @@
       (executionSummary?.results || []).map((result) => [result.case_id, result]),
     );
     $("stage-manual").innerHTML =
-      "<h3>Manual execution</h3><p>Follow each case’s steps in stage 4, then record the observed result here.</p>" +
+      "<h3>Manual execution</h3><p>Follow each case’s steps in Test cases, then record the observed result here.</p>" +
       manual
         .map(
           (item) =>
@@ -1157,6 +1348,7 @@
       '<button type="button" class="secondary" id="save-stage-manual">Save manual results</button>';
     $("save-stage-manual").onclick = () =>
       work("Recording manual execution…", async (current) => {
+        if (!isExecutionReady()) throw new Error("Confirm execution readiness before recording results.");
         const results = [...document.querySelectorAll(".stage-manual-row")].map((row) => ({
           case_id: row.dataset.caseId,
           status: row.querySelector("select").value,
@@ -1191,8 +1383,7 @@
     state.plan = null;
     $("stage-execution-list").replaceChildren();
     $("stage-execution-reason").textContent = "Loading the execution plan…";
-    manualMarkup();
-    if (!suite.test_cases.some((item) => item.execution_mode === "automation")) {
+    if (!canRunAutomation() || !hasAutomationCases()) {
       state.plan = null;
       state.runReport = null;
       $("stage-execution-list").replaceChildren();
@@ -1218,7 +1409,7 @@
     );
   }
   $("review-cases").onclick = () => {
-    show(5);
+    show(hasAutomationCases() && canRunAutomation() ? 6 : 5);
   };
   $("stage-refresh-execution").onclick = () =>
     work("Refreshing feature execution plan…", refreshExecution, "execution-plan");
@@ -1226,6 +1417,7 @@
     work(
       "ReqnRoll run in progress. Waiting for actual case results…",
       async (current) => {
+        if (!isExecutionReady() || !canRunAutomation()) throw new Error("Confirm execution readiness before running tests.");
         state.runReport = null;
         renderPlan(true);
         $("stage-execution-results").replaceChildren();
@@ -1258,6 +1450,8 @@
       "execution",
     );
   window.addEventListener("workspace-suite-rendered", () => {
+    state.readiness = null;
+    restoreReadiness();
     state.plan = null;
     state.runReport = null;
     $("stage-execution-results").replaceChildren();
@@ -1270,8 +1464,7 @@
     sync();
   });
   window.addEventListener("workspace-page-changed", (event) => {
-    const stages = { requirements: 1, stories: 2, scenarios: 3, "test-cases": 4, execution: 5, automation: 6 };
-    if (event.detail.path === "/" && stages[event.detail.view]) show(stages[event.detail.view], false);
+    if (event.detail.path === "/") show(stages.get(event.detail.view) || 1, false);
   });
   window.workflowApprovalContext = () => state.request && state.stories ? {
     request: state.request, stories: state.stories, ...(state.scenarios ? {scenarios:state.scenarios} : {}),
@@ -1295,7 +1488,7 @@
         executionSummary, stepDefinitionArtifact, savedBaReport, savedRequirementsReport, latestBrdText,
         websiteSource, generatedFramework: window.generatedWebsiteFramework, generatedSuitePack: window.generatedSuitePack,
         caseSelections: [...document.querySelectorAll("#cases .case-check")].map(control => control.checked),
-        feedback: Object.fromEntries(["stage-execution-results", "stage-manual"].map(id => [id, $(id).innerHTML])) };
+        feedback: Object.fromEntries(["stage-execution-results"].map(id => [id, $(id).innerHTML])) };
       sessionStorage.setItem(draftKey, JSON.stringify(data));
     } catch { /* Storage may be unavailable or full; current-page work remains usable. */ }
   }
@@ -1303,14 +1496,17 @@
     if (draftControls.includes(event.target.id)) saveWorkspaceDraft();
   });
   window.addEventListener("generated-pack-changed", saveWorkspaceDraft);
+  window.addEventListener("workspace-role-ready", sync);
   window.addEventListener("pagehide", saveWorkspaceDraft);
   window.addEventListener("workspace-page-changed", saveWorkspaceDraft);
   document.addEventListener("click", event => {
     if (event.target.closest("a[href]")) saveWorkspaceDraft();
   });
-  window.loadWorkspaceProfile().then(profile => {
+  Promise.all([window.loadWorkspaceProfile(), window.workspaceDomainReady]).then(([profile, domain]) => {
     if (!profile.username || profile.is_guest) return;
-    draftKey = `quality-workspace-draft:v1:${profile.username}`;
+    const legacyAutoFinance = domain?.id === "auto-finance-quotation" && domain.revision === "0:0";
+    const scope = domain && !legacyAutoFinance ? `:${domain.id}:${domain.revision}` : "";
+    draftKey = `quality-workspace-draft:v1:${profile.username}${scope}`;
     const stored = sessionStorage.getItem(draftKey);
     if (!stored || state.busy || activeGeneration || state.request || savedBaReport) return;
     restoringDraft = true;
@@ -1329,6 +1525,10 @@
       }
       if (draft.suite) render(draft.suite);
       Object.assign(state, draft.state, {busy:false});
+      if (state.testPlan && !state.testPlan.options) state.testPlan.options = readTestOptions();
+      const {scope = "", risks = "", exitCriteria = ""} = state.testPlan || {};
+      [$("plan-scope").value, $("plan-risks").value, $("plan-exit-criteria").value] = [scope, risks, exitCriteria];
+      restoreReadiness();
       for (const name of ["acceptedStories", "jiraStories", "acceptedScenarios"]) state[name] = new Map(draft.state[name]);
       for (const name of ["dirtyStories", "dirtyScenarios"]) state[name] = new Set(draft.state[name]);
       document.querySelectorAll("#cases .case-check").forEach((control, index) => {
@@ -1348,13 +1548,12 @@
       else if (draft.stepDefinitionArtifact) renderStepDefinitions(draft.stepDefinitionArtifact);
       if (state.plan) renderPlan();
       for (const [id, html] of Object.entries(draft.feedback || {})) if ($(id)) $(id).innerHTML = html;
-      if (location.pathname === "/") show(({stories:2,scenarios:3,"test-cases":4,execution:5,automation:6})[document.body.dataset.qualityView] || 1, false);
+      if (suite) manualMarkup();
+      if (location.pathname === "/") show(stages.get(document.body.dataset.qualityView) || 1, false);
       sync();
-      status("Restored your workspace results and feedback from this browser tab.");
     } catch { sessionStorage.removeItem(draftKey); }
     finally { restoringDraft = false; }
   }).catch(() => {});
-  const initialStages = { stories: 2, scenarios: 3, "test-cases": 4, execution: 5, automation: 6 };
-  if (location.pathname === "/") show(initialStages[document.body.dataset.qualityView] || 1, false);
+  if (location.pathname === "/") show(stages.get(document.body.dataset.qualityView) || 1, false);
   sync();
 })();

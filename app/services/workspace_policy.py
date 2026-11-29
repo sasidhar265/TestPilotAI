@@ -1,5 +1,6 @@
 """Shared, reloadable project rules and generation standards."""
 
+import json
 import os
 import re
 import tempfile
@@ -7,6 +8,7 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
+from app.core.config import Settings, get_settings
 from app.schemas.models import BusinessRule, GenerateRequest
 
 WORKSPACE = Path(__file__).resolve().parents[2] / "workspace"
@@ -34,7 +36,18 @@ def standards(name: str) -> str:
     return (WORKSPACE / f"{name}-standards.md").read_text(encoding="utf-8")
 
 
-def load_business_rules() -> list[BusinessRule]:
+def _profile_rules_path(settings: Settings | None) -> Path | None:
+    if settings is None or settings.agent_profile == "auto-finance-quotation":
+        return None
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", settings.agent_profile):
+        raise ValueError("Invalid domain profile")
+    return settings.user_database_path.parent / "profile-rules" / f"{settings.agent_profile}.json"
+
+
+def load_business_rules(settings: Settings | None = None) -> list[BusinessRule]:
+    path = _profile_rules_path(settings)
+    if path is not None:
+        return validate_rules(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else []
     _, body, _ = _rule_document()
     entries: list[dict[str, str]] = []
     for line in body.strip("\n").splitlines():
@@ -55,8 +68,14 @@ def validate_rules(value: object) -> list[BusinessRule]:
     return rules
 
 
-def save_business_rules(rules: list[BusinessRule]) -> None:
+def save_business_rules(rules: list[BusinessRule], settings: Settings | None = None) -> None:
     validate_rules(rules)
+    path = _profile_rules_path(settings)
+    if path is not None:
+        content = json.dumps([rule.model_dump(mode="json") for rule in rules])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _write_rules(path, content)
+        return
     before, _, after = _rule_document()
     bullets = []
     for rule in rules:
@@ -65,33 +84,36 @@ def save_business_rules(rules: list[BusinessRule]) -> None:
             raise ValueError("Rule descriptions cannot contain section markers or carriage returns")
         bullets.append(f"- {rule.id}: {description}")
     content = before + RULES_START + "\n" + "\n".join(bullets) + "\n" + RULES_END + after
+    _write_rules(RULES_PATH, content)
+
+
+def _write_rules(path: Path, content: str) -> None:
     if len(content.encode("utf-8")) > 200_000:
         raise ValueError("Shared business rules exceed 200 KB")
     with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=RULES_PATH.parent, delete=False
+        mode="w", encoding="utf-8", dir=path.parent, delete=False
     ) as stream:
         temporary = Path(stream.name)
         stream.write(content)
     try:
-        os.replace(temporary, RULES_PATH)
+        os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
 
-def apply_rules(request: GenerateRequest) -> GenerateRequest:
+def apply_rules(request: GenerateRequest, settings: Settings | None = None) -> GenerateRequest:
+    settings = settings or get_settings()
     if (
         request.finance_product_id
         or request.finance_journey_ids
         or request.finance_calculation is not None
     ):
-        from app.core.config import get_settings
         from app.services.finance_domain import ground_request, load_domain_pack
 
-        settings = get_settings()
         if not settings.auto_finance_domain_enabled:
             raise ValueError("Auto-finance domain pack is disabled")
         request = ground_request(request, load_domain_pack(settings.auto_finance_domain_path))
-    rules = {rule.id: rule for rule in load_business_rules()}
+    rules = {rule.id: rule for rule in load_business_rules(settings)}
     # Existing API clients may still supply request-specific rules. Never override shared rules.
     for rule in request.business_rules:
         if rule.id in rules and rules[rule.id] != rule:

@@ -18,6 +18,7 @@ from app.schemas.workflow_models import ScenarioHandoff, Scenarios, Stories, Sto
 
 class WorkflowAgent:
     def __init__(self, settings: Settings):
+        self.settings = settings
         self.runner = ArtifactGenerationRunner(settings)
         self.knowledge = WorkflowKnowledgeAgent(settings)
         self.business_analyst = BusinessAnalystAgent(settings)
@@ -26,7 +27,7 @@ class WorkflowAgent:
     async def stories(self, request: GenerateRequest) -> Stories:
         from app.services.workspace_policy import apply_rules
 
-        request = apply_rules(request)
+        request = apply_rules(request, self.settings)
         await self.requirements_validator.require(request)
 
         def validate(result: Stories) -> Stories:
@@ -87,7 +88,9 @@ class WorkflowAgent:
     async def scenarios(self, handoff: StoryHandoff) -> Scenarios:
         from app.services.workspace_policy import apply_rules
 
-        handoff = handoff.model_copy(update={"request": apply_rules(handoff.request)})
+        handoff = handoff.model_copy(
+            update={"request": apply_rules(handoff.request, self.settings)}
+        )
         await self.requirements_validator.require(
             handoff.request.model_copy(
                 update={

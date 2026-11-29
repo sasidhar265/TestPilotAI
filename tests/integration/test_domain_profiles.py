@@ -11,6 +11,7 @@ from app.agents.agent_instructions import (
 from app.agents.business_analyst import BusinessAnalystAgent
 from app.core.config import Settings
 from app.core.model_policy import CODEX_MODEL, COPILOT_MODEL
+from app.schemas.models import BusinessRule
 from app.services.domain_profiles import (
     DomainProfile,
     DomainProfileStore,
@@ -19,6 +20,7 @@ from app.services.domain_profiles import (
     effective_settings,
 )
 from app.services.knowledge_agents import KnowledgeAgentError
+from app.services.workspace_policy import load_business_rules, save_business_rules
 
 
 @pytest.fixture
@@ -141,3 +143,26 @@ def test_profile_validation_does_not_allow_model_overrides_or_false_approval(
     invalid = profile.model_copy(update={"baseline": {"sources": [{"id": "SOURCE"}]}})
     with pytest.raises(KnowledgeAgentError, match="baseline JSON is invalid"):
         DomainProfileStore(configuration.user_database_path).save(invalid, "reviewer")
+
+
+def test_builtin_domains_isolate_rules_and_start_without_approved_policy(configuration):
+    storage = DomainProfileStore(configuration.user_database_path)
+    assert {"generic-it", "banking", "insurance"} <= {item["id"] for item in storage.inventory()}
+    storage.activate(
+        ProfileSelection(profile="banking", expected_revision=0), configuration.agent_profile
+    )
+    banking = effective_settings(configuration)
+    assert not banking.auto_finance_domain_enabled
+    assert json.loads(baseline_bytes(banking)) == {"sources": []}
+    rule = BusinessRule(id="BR-001", description="Record the transaction status.")
+    save_business_rules([rule], banking)
+
+    storage.activate(
+        ProfileSelection(profile="insurance", expected_revision=1), configuration.agent_profile
+    )
+    insurance = effective_settings(configuration)
+    assert load_business_rules(insurance) == []
+    save_business_rules(
+        [BusinessRule(id="BR-001", description="Record the policy status.")], insurance
+    )
+    assert load_business_rules(banking) == [rule]

@@ -68,7 +68,6 @@
     });
   });
   byId("finance-start").addEventListener("click", () => {
-    window.navigateWorkspace("/");
     byId("description").focus({ preventScroll: true });
     byId("test-studio").scrollIntoView({ block: "start" });
   });

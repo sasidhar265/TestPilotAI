@@ -264,30 +264,43 @@
             <ol class="guide-steps">
               <li>
                 <strong>Stage 1 · Read requirements.</strong> Paste a command prompt, upload a BRD
-                with the + control, or connect a Jira ticket. Check shared business rules and select
-                Read requirements.
+                with the + control, or connect a Jira ticket.
               </li>
               <li>
-                <strong>Stage 2 · Create stories.</strong> Review each story’s business need, source
+                <strong>Stage 2 · BRD validation.</strong> Attaching a BRD starts its readiness review automatically. Review or edit shared business rules
+                and check alignment with approved sources before continuing to Stories.
+              </li>
+              <li>
+                <strong>Stage 3 · Create stories.</strong> Review each story’s business need, source
                 excerpt and acceptance criteria. Edit where needed, then select Use these stories.
               </li>
               <li>
-                <strong>Stage 3 · Create scenarios.</strong> Review story-linked preconditions,
+                <strong>Stage 4 · Test planning.</strong> Choose test output and testing type, then
+                record scope, risks, priorities, and exit criteria for the workspace draft.
+              </li>
+              <li>
+                <strong>Stage 5 · Create scenarios.</strong> Review story-linked preconditions,
                 actions and expected outcomes. Select Use these scenarios when the coverage is
                 ready.
               </li>
               <li>
-                <strong>Stage 4 · Create test cases.</strong> Choose Functional, Automation (BDD /
-                Gherkin), Non-Functional, or Both. Choose API or UI testing for functional and
-                automation coverage, or Performance or Database testing for non-functional coverage.
-                Generate cases, review Quality Gate findings, and use the existing approval, View
-                and Download options.
+                <strong>Stage 6 · Create test cases.</strong> Generate cases using the saved test
+                plan. Review Quality Gate findings, approve selected cases, and view or download
+                the results.
               </li>
               <li>
-                <strong>Stage 5 · Execute.</strong> Record manual outcomes and actual results. For
-                automation, install the reviewed pack in the configured ReqnRoll project and
-                configure its target environment. Refresh the execution plan, review the feature
-                list and run. Individual results appear when the runner finishes.
+                <strong>Stage 7 · Automation packs.</strong> For automated testing, prepare and
+                install the reviewed pack in the configured ReqnRoll project.
+              </li>
+              <li>
+                <strong>Stage 8 · Execution.</strong> Confirm the reviewed suite, build,
+                environment, and approved test data. Record manual outcomes or run the configured
+                automated tests.
+              </li>
+              <li>
+                <strong>Stage 9 · Test completion.</strong> Review coverage, results, and defects
+                for a saved lifecycle cycle. A test lead or administrator can record the
+                exit-criteria assessment and recommendation.
               </li>
             </ol>
             <p>
@@ -866,10 +879,10 @@
     <script src="/static/scripts/workflow-stages.js?v=20261010-shared" defer></script>
     <script src="/static/scripts/navigation.js?v=20261115-system-knowledge" defer></script>
     <script src="/static/scripts/theme.js?v=20261128-settings-theme" defer></script>
-    <script src="/static/scripts/help-chat.js?v=2" defer></script>
+    <script src="/static/scripts/help-chat.js?v=3" defer></script>
     <script src="/static/scripts/workspace-profile.js?v=20261010-simplified" defer></script>
     <script src="/static/scripts/auth.js?v=20261126-signout" defer></script>
-    <script src="/static/scripts/documentation.js?v=20261110-knowledge-guides" defer></script>
+    <script src="/static/scripts/documentation.js?v=20261129-brd-validation" defer></script>
     <script src="/static/scripts/workflow-navigation.js?v=20261013-sidebar-only" defer></script>
     <script src="/static/scripts/role-access.js?v=20261010-simplified" defer></script>
     <script src="/static/scripts/appearance.js?v=20261110-branding-init" defer></script>

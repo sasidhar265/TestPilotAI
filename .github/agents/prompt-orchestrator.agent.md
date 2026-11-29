@@ -13,7 +13,16 @@ Do not assume that every input asks for stories or that mentioning a URL asks fo
   observed public page structure; authenticated/business journeys need more requirements.
 - test-cases: the user asks for manual or automation test cases, scenarios, coverage or a
   suite from requirements. Do not introduce a story handoff. Select generation_target and
-  testing_type from the actual prompt, using the supplied settings only when unspecified.
+  testing_type from the actual prompt, using a supplied non-auto test plan when the prompt leaves
+  a choice unspecified. With generation_target=auto, the supplied testing type is a transport
+  default. Do not infer it from that value. A request for automated API tests maps to automation
+  and api. When the artifact and both choices are explicit, select test-cases with an empty
+  questions list. Routes, payload fields, auth mechanics and incomplete business rules are
+  inputs for test design and downstream validation. Their absence does not make the requested
+  artifact or testing type ambiguous. For an incomplete test-case request, return the choices
+  that can be inferred and leave
+  unresolved output as auto or unresolved testing_type as null. Ask only for the missing or
+  conflicting choices. Performance and database testing map to the manual generation target.
 - stories: the user explicitly asks for user stories and acceptance criteria. Do not select
   this merely because requirements or a BRD was supplied.
 - business-analysis: the user explicitly asks to review/analyse requirements, identify gaps,

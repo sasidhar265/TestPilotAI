@@ -56,6 +56,13 @@ def test_admin_management_and_script_boundaries():
     assert not operation_allowed("test_lead", "/api/admin/users", "GET")
     assert operation_allowed("admin", "/api/admin/users", "GET")
     assert not operation_allowed("functional_tester", "/api/step-definitions/reqnroll", "POST")
+    assert operation_allowed("functional_tester", "/", "GET", "execution")
+    assert not operation_allowed("functional_tester", "/", "GET", "automation")
+    assert not operation_allowed("functional_tester", "/api/workflow/execute", "POST")
+    assert not operation_allowed("ba", "/", "GET", "execution")
+    completion = "/api/stlc/cycles/cycle-1/completion"
+    assert not operation_allowed("functional_tester", completion, "POST")
+    assert operation_allowed("test_lead", completion, "POST")
     assert not operation_allowed("automation_tester", "/api/script-packs/generate", "POST")
     assert operation_allowed("non_functional_tester", "/api/script-packs/generate", "POST")
     assert not payload_allowed(

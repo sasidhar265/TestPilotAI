@@ -21,7 +21,7 @@ class PromptIntent(BaseModel):
     summary: str = Field(min_length=10, max_length=1500)
     questions: list[str] = Field(default_factory=list, max_length=10)
     generation_target: GenerationTarget = GenerationTarget.AUTO
-    testing_type: ManualTestingType = ManualTestingType.API
+    testing_type: ManualTestingType | None = None
 
 
 class PromptResult(BaseModel):
@@ -54,6 +54,23 @@ class PromptOrchestrator:
             prompt=request.model_dump_json(),
             llm_model=request.llm_model,
         )
+        if intent.workflow == "test-cases" and not intent.questions:
+            if request.generation_target != GenerationTarget.AUTO:
+                if intent.generation_target == GenerationTarget.AUTO:
+                    intent.generation_target = request.generation_target
+                if intent.testing_type is None:
+                    intent.testing_type = request.manual_testing_type
+            if intent.generation_target == GenerationTarget.AUTO:
+                intent.questions.append("What test output should I produce?")
+            if intent.testing_type is None:
+                intent.questions.append("Which testing type should this coverage use?")
+            if intent.testing_type in {
+                ManualTestingType.PERFORMANCE,
+                ManualTestingType.DATABASE,
+            } and intent.generation_target in {GenerationTarget.AUTOMATION, GenerationTarget.BOTH}:
+                intent.questions.append(
+                    "Should I prepare non-functional tests or automated functional coverage?"
+                )
         if intent.questions:
             intent.workflow = "clarify"
         if intent.workflow == "clarify" and not intent.questions:
@@ -84,7 +101,7 @@ class PromptOrchestrator:
         source = request.model_copy(
             update={
                 "generation_target": intent.generation_target,
-                "manual_testing_type": intent.testing_type,
+                "manual_testing_type": intent.testing_type or request.manual_testing_type,
             }
         )
         if intent.workflow == "website-framework":

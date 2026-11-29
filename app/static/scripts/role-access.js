@@ -1,7 +1,7 @@
 /* Server-issued capabilities govern visible actions; APIs enforce the same permissions. */
 (() => {
   let access = null;
-  const unrestricted = {generation_targets: ["manual", "automation", "non_functional", "both"], stories: true, scenarios: true, test_cases: true, automation: true, non_functional: true, admin: true};
+  const unrestricted = {generation_targets: ["manual", "automation", "non_functional", "both"], business_analysis: true, stories: true, scenarios: true, test_cases: true, automation: true, non_functional: true, admin: true};
   const restrict = (element, allowed) => {
     if (element) element.toggleAttribute("data-role-hidden", !allowed);
   };
@@ -28,8 +28,9 @@
       restrict(link, canNavigate(link.href));
       if (document.body.dataset.role === "ba" && link.dataset.workflowStep === "requirements") link.href = "/?view=requirements";
     });
-    window.workflowStages.slice(2).forEach((stage, index) => restrict(document.getElementById(`stage-tab-${index + 3}`), access[stage.permission]));
+    window.workflowStages.forEach(stage => restrict(document.getElementById(`stage-tab-${stage.id}`), canNavigate(window.workflowStageUrl(stage.view))));
     restrict(document.getElementById("review-stories"), access.scenarios);
+    restrict(document.getElementById("test-completion-form"), access.admin || document.body.dataset.role === "test_lead");
     restrict(document.getElementById("stage-scenarios"), access.scenarios);
     restrict(document.getElementById("stage-cases"), access.test_cases);
     document.querySelectorAll("[data-automation-control]").forEach(element => restrict(element, access.automation));

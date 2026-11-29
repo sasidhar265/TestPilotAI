@@ -10,21 +10,31 @@
     "/usage": "AI usage",
   };
   const views = Object.fromEntries(window.workflowStages.map(stage => [stage.view, stage.title]));
-  // Keep generation context controls beside the requirements they govern.
-  document.querySelector(".panel.composer").append(document.querySelector(".finance-context-settings"));
+  const financeContext = document.querySelector(".finance-context-settings");
+  const brdContext = document.getElementById("brd-validation-stage-context");
+  brdContext.append(financeContext);
+  brdContext.hidden = false;
   const stageNavigation = document.createElement("section");
   stageNavigation.className = "workflow-navigation";
   stageNavigation.setAttribute("aria-label", "Quality workflow navigation");
   stageNavigation.append(document.querySelector(".stage-navigation-heading"), document.querySelector(".stage-tabs"));
+  const activity = document.querySelector(".agent-workflow-sidebar");
+  const activityHome = activity.parentElement;
+  const brdPanel = document.getElementById("stage-panel-7");
   function showPage(focus = false) {
     if (location.pathname === "/products") history.replaceState(null, "", "/auto-finance-guide?section=products");
-    if (location.pathname === "/" && new URLSearchParams(location.search).get("view") === "ba-agent") history.replaceState(null, "", "/?view=requirements");
+    if (location.pathname === "/" && new URLSearchParams(location.search).get("view") === "ba-agent") history.replaceState(null, "", "/?view=brd-validation");
     if (document.body.dataset.guest === "true" && location.pathname !== "/") history.replaceState(null, "", "/");
     const path = location.pathname;
     document.body.dataset.workspacePath = path;
     const requested = new URLSearchParams(location.search).get("view") || "requirements";
     const view = path === "/products" ? "products" : (requested in views ? requested : "requirements");
     document.body.dataset.qualityView = view;
+    if (view === "brd-validation" && activity.parentElement !== brdPanel) {
+      brdPanel.querySelector(".stage-next").before(activity);
+    } else if (view !== "brd-validation" && activity.parentElement !== activityHome) {
+      activityHome.append(activity);
+    }
     const pagePath = path === "/products" ? "/" : path === "/" && view === "automation" ? `/${view}` : path;
     document.querySelectorAll("[data-workspace-page]").forEach((page) => { page.hidden = page.dataset.workspacePage !== pagePath; });
     if (path === "/auto-finance-guide") {
@@ -74,6 +84,7 @@
     heading.textContent = title;
     document.title = `${title} — Auto Finance Quality`;
     document.querySelector(".topbar .eyebrow").textContent = path === "/" ? `Quality workspace / ${title}` : `${["/products", "/auto-finance-guide"].includes(path) ? "Auto finance" : "Workspace"} / ${title}`;
+    window.renderAgentWorkflow?.();
     window.dispatchEvent(new CustomEvent("workspace-page-changed", { detail: { path, view } }));
     if (focus) {
       if (path === "/auto-finance-guide") document.getElementById("auto-finance-guide-frame").focus();
