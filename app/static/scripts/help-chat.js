@@ -104,6 +104,26 @@
   }
 
   document.body.append(launcher, dialog);
+  const progressBanners = [...document.querySelectorAll(".background-run-tray")];
+  if (progressBanners.length) {
+    const positionAboveProgress = () => {
+      let clearance = 0;
+      for (const banner of progressBanners) {
+        if (banner.hidden || banner.dataset.compact !== "true" || !banner.getClientRects().length)
+          continue;
+        clearance = Math.max(clearance, window.innerHeight - banner.getBoundingClientRect().top + 12);
+      }
+      document.documentElement.style.setProperty("--help-chat-banner-clearance", `${clearance}px`);
+    };
+    const resizeObserver = new ResizeObserver(positionAboveProgress);
+    const visibilityObserver = new MutationObserver(positionAboveProgress);
+    for (const banner of progressBanners) {
+      resizeObserver.observe(banner);
+      visibilityObserver.observe(banner, {attributeFilter: ["hidden", "data-compact"]});
+    }
+    window.addEventListener("resize", positionAboveProgress);
+    positionAboveProgress();
+  }
   launcher.addEventListener("click", open);
   document.querySelectorAll("[data-open-help-chat]").forEach((button) => {
     button.addEventListener("click", open);

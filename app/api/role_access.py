@@ -18,6 +18,7 @@ GENERATION_PATHS = frozenset(
         "/api/generate/expand",
         "/api/jira/generate",
         "/api/workflow/test-cases",
+        "/api/workflow/test-plan",
         "/api/reviews",
     }
 )
@@ -60,7 +61,9 @@ def operation_allowed(role: str, path: str, method: str, view: str = "") -> bool
     if path.startswith("/api/script-packs/"):
         return access["non_functional"]
     if path == "/" and view == "automation":
-        return access["automation"]
+        return access["automation_workspace"]
+    if path == "/" and view == "test-completion":
+        return access["test_completion"]
     if path.startswith("/api/stlc/cycles/") and path.endswith("/completion") and method == "POST":
         return False  # Only admins and test leads pass the role check above.
     if path == "/" and view in {
@@ -68,7 +71,6 @@ def operation_allowed(role: str, path: str, method: str, view: str = "") -> bool
         "scenarios",
         "test-cases",
         "execution",
-        "test-completion",
     }:
         return access["test_cases"]
     if role == "ba":

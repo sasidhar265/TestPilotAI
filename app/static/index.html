@@ -9,7 +9,7 @@
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=20260911" />
     <link rel="stylesheet" href="/static/styles/index.css?v=20261001-validation" />
     <link rel="stylesheet" href="/static/styles/theme.css?v=20261128-settings-theme" />
-    <link rel="stylesheet" href="/static/styles/help-chat.css?v=2" />
+    <link rel="stylesheet" href="/static/styles/help-chat.css?v=progress-clearance" />
     <link rel="stylesheet" href="/static/styles/mobile.css?v=20260909-page-alignment" />
     <link rel="stylesheet" href="/static/styles/navigation.css?v=20261110-requirements-home" />
     <link rel="stylesheet" href="/static/styles/usage-dashboard.css?v=20260919" />
@@ -21,7 +21,7 @@
       #auto-finance-guide-frame { display: block; width: 100%; min-height: 600px; border: 0; background: transparent; }
     </style>
     <link rel="stylesheet" href="/static/styles/generation-overview.css?v=20261013-modern-dialog" />
-    <link rel="stylesheet" href="/static/styles/workflow.css?v=20261129-workspace-icons" />
+    <link rel="stylesheet" href="/static/styles/workflow.css?v=brd-review-layout" />
     <link rel="stylesheet" href="/static/styles/domain-library.css?v=20261013" />
     <link rel="stylesheet" href="/static/styles/controls.css?v=20260919-unified-buttons" />
     <link rel="stylesheet" href="/static/styles/finance-modern.css?v=20260927-output-tabs" />
@@ -441,6 +441,7 @@
               </button>
               <button type="button" role="tab" id="stage-tab-8" aria-controls="stage-panel-8" aria-selected="false" tabindex="-1" data-stage="8">
                 <span class="stage-tab-copy"><span class="stage-tab-title"><strong>Test planning</strong><span class="stage-count" hidden></span></span></span>
+                <span class="stage-indicator" aria-hidden="true">✓</span>
               </button>
               <button
                 type="button"
@@ -511,8 +512,9 @@
                 Generate stories again after changing the source.
               </p>
             </div>
-            <section id="stage-panel-7" class="stage-panel brd-validation-panel" role="tabpanel"
+            <section id="stage-panel-7" class="studio-layout" role="tabpanel"
               aria-labelledby="stage-tab-7" hidden>
+              <div class="stage-panel brd-validation-panel">
               <div class="stage-heading">
                 <div>
                   <span class="section-kicker" data-active-domain hidden></span>
@@ -593,9 +595,9 @@
                 </div>
               </details>
               <div id="brd-validation-stage-context" hidden></div>
-              <p id="ba-status" role="status">Attach a BRD in Requirements to start its readiness review automatically. For pasted requirements, select Review BRD.</p>
+              <p id="ba-status" role="status">Choose an AI provider in Requirements, then select Review BRD to evaluate the current source.</p>
               <section id="ba-report" aria-label="BA review outcome" hidden></section>
-              <details class="ba-approved-check"><summary>Approved-source alignment check</summary>
+              <details class="ba-approved-check"><summary id="approved-source-check">Approved-source alignment check</summary>
                 <section class="requirements-check" aria-labelledby="requirements-check-title">
                   <div>
                     <h3 id="requirements-check-title">Approved-source alignment check</h3>
@@ -617,6 +619,7 @@
               </details>
               <div class="stage-next">
                 <button class="secondary" type="button" data-open-stage="2">Continue to Stories →</button>
+              </div>
               </div>
             </section>
             <div
@@ -728,10 +731,27 @@
                     </select>
                   </fieldset>
                 </div>
+                <p class="field-help">Use one point per line.</p>
                 <label>Scope<textarea id="plan-scope" required maxlength="4000"></textarea></label>
                 <label>Risks and priorities<textarea id="plan-risks" required maxlength="4000"></textarea></label>
                 <label>Exit criteria<textarea id="plan-exit-criteria" required maxlength="4000"></textarea></label>
-                <div class="stage-actions"><button class="primary" type="submit">Save plan and continue to scenarios →</button></div>
+                <details id="test-plan-knowledge" hidden>
+                  <summary>Knowledge supplied to the AI</summary>
+                  <p id="test-plan-sources"></p>
+                  <p id="test-plan-limitations"></p>
+                </details>
+                <section id="test-plan-review" class="lifecycle-form" hidden>
+                  <h3>Test lead evaluation</h3>
+                  <p>Evaluate scope and exclusions, risk priorities, and the evidence needed to meet each exit criterion.</p>
+                  <label id="test-plan-evaluation-label" for="test-plan-evaluation">Evaluation notes</label>
+                  <textarea id="test-plan-evaluation" maxlength="4000"></textarea>
+                  <div id="test-plan-lead-controls" hidden>
+                    <label><input type="checkbox" id="approve-test-plan"> Approve this plan for testing</label>
+                  </div>
+                  <button type="button" class="secondary" id="copy-test-plan-review">Copy evaluation request</button>
+                </section>
+                <div class="stage-actions"><button class="secondary" type="button" id="draft-test-plan">Draft with AI</button></div>
+                <div class="stage-actions"><button class="primary" id="save-test-plan" type="submit">Save plan and continue to requirements →</button></div>
                 <p id="test-plan-status" role="status"></p>
               </form>
             </section>
@@ -850,13 +870,13 @@
                   <h2>Execute and follow results</h2>
                   <p>Record manual outcomes or run the configured ReqnRoll feature files.</p>
                 </div>
-                <button class="secondary" data-automation-control id="stage-refresh-execution" type="button" disabled>
+                <button class="secondary" data-automation-control data-execution-plan id="stage-refresh-execution" type="button" disabled>
                   Refresh execution plan
                 </button>
               </div>
               <form id="execution-readiness-form" class="lifecycle-form" hidden>
                 <h3>Execution readiness</h3>
-                <p data-automation-control>The automated runner uses its configured target. Confirm that the build and environment below match it.</p>
+                <p data-automation-control data-execution-plan>The automated runner uses its configured target. Confirm that the build and environment below match it.</p>
                 <div class="lifecycle-fields">
                   <label>Target build<input id="execution-build" required maxlength="200"></label>
                   <label>Target environment<input id="execution-environment" required maxlength="200"></label>
@@ -867,14 +887,14 @@
                 <p id="execution-readiness-status" role="status"></p>
               </form>
               <div id="stage-manual"></div>
-              <div class="stage-execution-head" data-automation-control>
+              <div class="stage-execution-head" data-automation-control data-execution-plan>
                 <h3>Automation feature files</h3>
                 <button class="primary" id="stage-run" type="button" disabled>
                   Run feature files
                 </button>
               </div>
-              <p id="stage-execution-reason" data-automation-control>Create test cases first.</p>
-              <div id="stage-execution-list" data-automation-control class="stage-cards">
+              <p id="stage-execution-reason" data-automation-control data-execution-plan>Create test cases first.</p>
+              <div id="stage-execution-list" data-execution-plan class="stage-cards">
                 <div class="stage-empty">
                   <span class="stage-empty-icon" aria-hidden="true">◇</span>
                   <h3>Prepare your first test run</h3>
@@ -887,7 +907,7 @@
                 </div>
               </div>
               <div id="stage-execution-results" data-automation-control aria-live="polite"></div>
-              <div class="stage-next"><button class="secondary" type="button" data-open-stage="9">Continue to test completion →</button></div>
+              <div class="stage-next"><button class="secondary" type="button" id="continue-to-test-completion" data-open-stage="9">Continue to test completion →</button></div>
             </div>
             <section id="stage-panel-9" class="stage-panel" role="tabpanel" aria-labelledby="stage-tab-9" hidden>
               <div class="stage-heading"><div><h2>Review testing for completion</h2><p>Select a saved lifecycle cycle to assess evidence against the exit criteria and record a test lead recommendation.</p></div></div>
@@ -1073,6 +1093,9 @@
                     <button class="stop hidden" id="stop-generation" type="button">
                       <span class="stop-icon"></span><span>Stop</span>
                     </button>
+                    <button class="secondary" id="review-brd-task" type="button" data-permission="business_analysis" hidden disabled>
+                      Review BRD
+                    </button>
                     <button class="primary" id="generate" type="submit" disabled>
                       <span>Run task</span><span class="arrow">→</span>
                     </button>
@@ -1091,16 +1114,19 @@
                   <h2 id="agent-workflow-title">Your agent workflow</h2>
                   <span class="agent-route-badge">Ready</span>
                 </div>
-                <p class="agent-route-orchestrator">Choose an action in Requirements</p>
+                <p class="agent-route-orchestrator">Available actions</p>
                 <p id="agent-workflow-summary" aria-live="polite"></p>
-                <ol id="agent-workflow-steps" aria-label="Current agent activity"></ol>
-                <div class="agent-route-note">
-                  <span aria-hidden="true">◇</span>
-                  <p>
-                    <strong>Current action and agent updates.</strong><br />Only agents reported for this
-                    operation appear while it runs.
-                  </p>
-                </div>
+                <ul id="agent-workflow-actions" class="agent-route-actions" aria-label="Available workflow actions">
+                  <li><a href="#description">Describe a task</a><small>Choose an AI provider and select Run task to use the current source.</small></li>
+                  <li data-permission="business_analysis"><a href="/?view=brd-validation">Review BRD</a><small>Open BRD validation and start the review when you’re ready.</small></li>
+                  <li><a href="/?view=stories">Create stories</a><small>Open Stories to generate and review user stories and acceptance criteria.</small></li>
+                </ul>
+                <ul id="brd-workflow-actions" class="agent-route-actions" aria-label="Available BRD validation actions" hidden>
+                  <li><a href="/">Edit requirements</a><small>Attach or update the source and choose the AI provider in Requirements.</small></li>
+                  <li><a href="#ba-review">Review BRD</a><small>Start the review, then read the readiness assessment, gaps and questions for the business owner.</small></li>
+                  <li><a href="#approved-source-check">Check approved-source alignment</a><small>Compare the requirements with approved business rules. Resolve open findings before continuing to Stories.</small></li>
+                </ul>
+                <ol id="agent-workflow-steps" aria-label="Current agent activity" hidden></ol>
               </section>
             </div>
           </section>
@@ -1195,7 +1221,7 @@
               </div>
               <div class="suite-output-actions">
                 <div class="tools" aria-label="Generated suite actions">
-                  <div class="automation-language-control">
+                  <div class="automation-language-control" data-automation-control>
                     <select
                       id="automation-language"
                       data-automation-control
@@ -1371,15 +1397,15 @@
         </div>
         <div data-workspace-page="/automation" hidden>
           <section class="stage-panel" id="automation-workspace" aria-labelledby="automation-title">
-            <div class="panel-head"><div><span class="section-kicker">Senior test automation engineer · Executable coverage</span><h2 id="automation-title">Automation packs</h2></div></div>
+            <div class="panel-head"><h2 id="automation-title">Automation packs</h2></div>
             <p id="automation-workspace-status" role="status">Create test cases to build, inspect and download automation files.</p>
               <p><a href="/?view=execution">Continue to execution →</a></p>
             <div class="tools" id="automation-workspace-actions">
               <a class="button secondary" href="/?view=test-cases">Review test cases →</a>
-              <button class="secondary" type="button" data-suite-action="view-feature" disabled>View feature</button>
-              <button class="secondary" type="button" data-suite-action="generate-step-definitions" disabled>Generate bindings</button>
-              <button class="secondary" type="button" data-suite-action="view-csharp-pack" disabled>View automation pack</button>
-              <button class="secondary" type="button" data-suite-action="download-csharp-pack" disabled>Download automation pack</button>
+              <button class="secondary" type="button" data-suite-action="view-feature" data-automation-control disabled>View feature</button>
+              <button class="secondary" type="button" data-suite-action="generate-step-definitions" data-automation-control disabled>Generate bindings</button>
+              <button class="secondary" type="button" data-suite-action="view-csharp-pack" data-automation-control disabled>View automation pack</button>
+              <button class="secondary" type="button" data-suite-action="download-csharp-pack" data-automation-control disabled>Download automation pack</button>
               <button class="primary" type="button" data-suite-action="open-script-pack" disabled>Build test scripts</button>
             </div>
             <section id="generated-pack-configuration" hidden aria-label="Generated pack settings">
@@ -2321,15 +2347,15 @@
     </dialog>
     <script src="/static/scripts/user-profile.js?v=20261010-shared" defer></script>
     <script src="/static/scripts/active-domain.js?v=20261129-requirements-shell" defer></script>
-    <script src="/static/scripts/workflow-stages.js?v=20261129-stlc" defer></script>
+    <script src="/static/scripts/workflow-stages.js?v=role-workflows" defer></script>
     <script src="/static/scripts/operation-progress.js?v=20261013-indeterminate" defer></script>
     <script src="/static/scripts/guest.js?v=20260927-privacy" defer></script>
-    <script src="/static/scripts/workspace-pages.js?v=20261129-requirements-shell" defer></script>
+    <script src="/static/scripts/workspace-pages.js?v=brd-review-layout" defer></script>
     <script src="/static/scripts/navigation.js?v=20261115-system-knowledge" defer></script>
     <script src="/static/scripts/theme.js?v=20261128-settings-theme" defer></script>
-    <script src="/static/scripts/help-chat.js?v=3" defer></script>
+    <script src="/static/scripts/help-chat.js?v=progress-clearance" defer></script>
     <script src="/static/scripts/auth.js?v=20261126-signout" defer></script>
-    <script src="/static/scripts/index.js?v=20261129-requirements" defer></script>
+    <script src="/static/scripts/index.js?v=workflow-coverage-repair" defer></script>
     <script src="/static/scripts/suite-review.js?v=20261013-popup-overview" defer></script>
     <script src="/static/scripts/usage-dashboard.js?v=20261009-automation-alignment-20260919" defer></script>
     <script src="/static/scripts/execution-failures.js?v=20260922" defer></script>
@@ -2340,13 +2366,13 @@
     <script src="/static/scripts/script-packs.js?v=20261013-performance-reporting" defer></script>
     <script src="/static/scripts/brd-pdf.js?v=20260922-readable-pdf" defer></script>
     <script src="/static/scripts/knowledge-markdown.js?v=20261013" defer></script>
-    <script src="/static/scripts/workflow.js?v=20261129-requirements" defer></script>
+    <script src="/static/scripts/workflow.js?v=test-plan-points" defer></script>
     <script src="/static/scripts/test-completion.js?v=20261129" defer></script>
     <script src="/static/scripts/finance-explorer.js?v=20261129-requirements-shell" defer></script>
     <script src="/static/scripts/project-dashboard.js?v=20261013-approved-history-v2" defer></script>
     <script src="/static/scripts/finance-selection.js?v=20261129-domain-neutral" defer></script>
     <script src="/static/scripts/workflow-navigation.js?v=20261013-sidebar-only" defer></script>
-    <script src="/static/scripts/role-access.js?v=20261129-stlc" defer></script>
+    <script src="/static/scripts/role-access.js?v=role-workflows" defer></script>
     <script src="/static/scripts/appearance.js?v=20261110-branding-init" defer></script>
   </body>
 </html>

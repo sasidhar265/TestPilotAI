@@ -32,6 +32,8 @@ class RoleCapabilities(TypedDict):
     scenarios: bool
     test_cases: bool
     automation: bool
+    automation_workspace: bool
+    test_completion: bool
     non_functional: bool
     admin: bool
 
@@ -47,6 +49,8 @@ def capabilities(role: str) -> RoleCapabilities:
         "scenarios": bool(targets),
         "test_cases": bool(targets),
         "automation": "automation" in targets,
+        "automation_workspace": "automation" in targets or "non_functional" in targets,
+        "test_completion": role in {"test_lead", "admin"},
         "non_functional": "non_functional" in targets,
         "admin": role == "admin",
     }

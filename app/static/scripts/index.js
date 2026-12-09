@@ -294,6 +294,7 @@ function elapsed(ms) {
 const generationStages = {
   orchestrate: {label: "Task orchestration", agent: "OrchestratorAgent", title: "Understanding your request", message: "Choosing the workflow for the outcome you asked for."},
   "ba-review": {label: "BA review", agent: "BA Agent", title: "Reviewing BRD", message: "Assessing the BRD against available domain knowledge."},
+  "test-plan": {label: "Test planning", agent: "Test Planning Agent", title: "Drafting the test plan", message: "Analyzing requirements, reviewed stories and workspace knowledge."},
   stories: {
     label: "Story generation",
     agent: "Story Agent",
@@ -626,10 +627,14 @@ function syncGenerateAvailability() {
   if (typeof syncReviewControls === "function") syncReviewControls();
   const hasInput = Boolean(attachedFile || $("description").value.trim()),
     modelUnavailable = ["checking", "blocked"].includes($("llm-model").dataset.access);
+  const reviewTask = $("review-brd-task");
+  reviewTask.hidden = !attachedFile;
+  reviewTask.disabled = !attachedFile || modelUnavailable || Boolean(activeGeneration || generationSubmitPending);
   $("generate").disabled =
     Boolean(activeGeneration || generationSubmitPending) ||
     !hasInput ||
-    (!document.querySelector(".stage-workspace") && modelUnavailable);
+    (modelUnavailable && (!document.querySelector(".stage-workspace") ||
+      (attachedFile && document.body.dataset.role === "admin")));
 }
 function setDescription(value) {
   $("description").value = value;
@@ -683,12 +688,14 @@ function recordOperationResult(stage, result) {
   generationResultSummary = {
     stage,
     output: stage === "ba-review" ? `Review: ${String(result.outcome).replaceAll("_", " ")}`
+      : stage === "test-plan" ? "Scope, risks and exit criteria drafted"
       : stage === "execution" ? `Run: ${result.status || "reported"}`
       : counts[stage] !== undefined ? `${counts[stage]} ${labels[stage]}` : "Result available",
     next: stage === "ba-review" ? result.outcome === "ready_for_business_review"
       ? "Review the BA findings before confirming the requirements and creating stories."
       : "Review the findings and resolve open questions before continuing."
       : stage === "stories" ? "Review and accept the stories to create scenarios."
+      : stage === "test-plan" ? "Ask a test lead to evaluate the draft in Test planning."
       : stage === "scenarios" ? "Review and accept the scenarios to create test cases."
       : stage === "execution-plan" ? "Review the plan and runtime prerequisites before starting execution."
       : stage === "execution" ? "Review the runner-reported results and any failures in the Execution stage."
@@ -702,7 +709,9 @@ function renderGenerationOverview() {
   $("generation-overview-status").textContent = finished ? generationOperation.status : "In progress";
   $("generation-overview-output").textContent = generationResultSummary?.output || "Not available";
   const statuses = [...validationEvidence.values()].map((entry) => entry.status);
-  $("generation-overview-validation").textContent = !statuses.length
+  $("generation-overview-validation").textContent = finished && generationOperation.status === "Failed"
+    ? "Needs attention"
+    : !statuses.length
     ? finished ? "Not reported" : "Not reported yet"
     : statuses.includes("failed") || statuses.includes("blocked") ? "Needs attention"
     : statuses.every((value) => ["passed", "aligned"].includes(value)) ? "Reported checks passed"
@@ -718,11 +727,11 @@ function renderGenerationOverview() {
 }
 $("generation-view-result").addEventListener("click", () => {
   const stage = generationResultSummary?.stage;
-  const view = stage === "ba-review" ? "brd-validation" : stage === "execution-plan" ? "execution" : stage;
+  const view = {"ba-review": "brd-validation", "test-plan": "test-planning", "execution-plan": "execution"}[stage] || stage;
   hideGenerationOverlay();
   $("background-run-tray").hidden = true;
   if (view && window.navigateWorkspace) window.navigateWorkspace(window.workflowStageUrl(view), false);
-  const target = stage === "ba-review" ? $("ba-report") : $("stage-panel-" + ({ stories: 2, scenarios: 3, "test-cases": 4, execution: 5, "execution-plan": 5 }[stage] || 4));
+  const target = stage === "ba-review" ? $("ba-report") : $("stage-panel-" + ({ stories: 2, "test-plan": 8, scenarios: 3, "test-cases": 4, execution: 5, "execution-plan": 5 }[stage] || 4));
   target?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 function renderValidationEvidence(event) {
@@ -923,7 +932,7 @@ const requirementPlaceholder = $("description").getAttribute("placeholder") || "
 function showFile(file) {
   attachedFile = file;
   setDescription("");
-  $("description").setAttribute("placeholder", "");
+  $("description").setAttribute("placeholder", "Describe what you want to do with this BRD.");
   $("file-preview").classList.remove("hidden");
   $("file-type").textContent = (file.name.split(".").pop() || "file").toUpperCase();
   $("file-name").textContent = file.name;
@@ -933,10 +942,9 @@ function showFile(file) {
       : `${(file.size / 1048576).toFixed(1)} MB`;
   $("source-state").textContent = "";
   $("description").closest(".textarea-wrap").classList.add("has-attachment");
-  $("status").textContent = `${file.name} attached. Starting readiness review…`;
+  $("status").textContent = `${file.name} attached. Choose an AI provider before starting a review or running a task.`;
   syncGenerateAvailability();
   setSourceMenu(false);
-  window.dispatchEvent(new Event("brd-attached"));
 }
 function clearFile() {
   attachedFile = null;
@@ -1506,21 +1514,24 @@ function renderAgentWorkflow() {
   badge.dataset.status = run?.status || "ready";
   context.textContent = run ? run.status === "Running"
     ? "Updates reported by the running agents" : "Recorded activity for this finished operation"
-    : validationView ? "Choose a BRD validation action" : "Choose an action in Requirements";
+    : validationView ? "How BRD review works" : "Available actions";
   $("agent-workflow-summary").textContent = run
     ? generationStages[run.kind]?.label || "Agent operation"
-    : validationView ? "Review the BRD using the shared requirement source." : "Generate artifacts from the shared requirement source.";
-  const steps = run ? [...run.agents.values()] : validationView ? [
-    {agent: "Review BRD", summary: "Senior business analyst reviews scope, domain knowledge and testability.", status: "Available"},
-  ] : [
-    {agent: "Generate stories", summary: "Story Agent creates source-grounded stories and acceptance criteria.", status: "Available"},
-  ];
+    : validationView
+      ? "The BA Agent assesses your requirements for scope, clarity and testability using the available domain knowledge."
+      : "";
+  $("agent-workflow-actions").hidden = Boolean(run) || validationView;
+  $("brd-workflow-actions").hidden = Boolean(run) || !validationView;
+  $("agent-workflow-steps").hidden = !run;
+  const steps = run ? [...run.agents.values()] : [];
   $("agent-workflow-steps").innerHTML = steps.length ? steps.map((event, index) => {
     const timestamp = event.timestamp ? new Date(event.timestamp) : null;
     const time = timestamp && !Number.isNaN(timestamp.getTime())
       ? `<time datetime="${esc(event.timestamp)}" title="${esc(timestamp.toLocaleString())}">${esc(timestamp.toLocaleTimeString())}</time>` : "";
     return `<li class="agent-route-step" data-status="${esc(event.status)}"><span class="agent-route-number">${String(index + 1).padStart(2, "0")}</span><div><strong>${esc(event.agent)}</strong><small>${esc(event.summary)}</small><span class="agent-route-state">${esc(event.status)} ${time}</span></div></li>`;
-  }).join("") : '<li class="agent-route-waiting">Preparing the request. Waiting for an agent update…</li>';
+  }).join("") : run?.status === "Running"
+    ? '<li class="agent-route-waiting">Waiting for an agent update…</li>'
+    : "";
 }
 function syncAgentWorkflow() {
   if (agentWorkflowRun?.status === "Running") return;

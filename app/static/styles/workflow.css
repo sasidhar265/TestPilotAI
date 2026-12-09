@@ -57,7 +57,8 @@
   border: 0;
   background: transparent;
 }
-.stage-panel[hidden] {
+.stage-panel[hidden],
+#stage-panel-7[hidden] {
   display: none !important;
 }
 .stage-panel .studio-layout {
@@ -418,21 +419,24 @@
   font-size: 0.65rem;
   line-height: 1.6;
 }
-.agent-route-note {
-  display: flex;
-  gap: 9px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  color: var(--primary);
+.agent-route-actions {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
 }
-.agent-route-note p {
-  margin: 0;
+.agent-route-actions li + li {
+  margin-top: 12px;
+}
+.agent-route-actions a {
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.agent-route-actions small {
+  display: block;
   color: var(--muted);
   font-size: 0.67rem;
   line-height: 1.7;
-}
-.agent-route-note strong {
-  color: var(--primary);
 }
 .requirements-check {
   display: flex;
@@ -550,6 +554,7 @@
 .brd-validation-panel {
   display: grid;
   gap: 20px;
+  min-width: 0;
 }
 .brd-validation-panel > .stage-heading {
   margin-bottom: 0;
@@ -561,7 +566,7 @@
   padding-top: 20px;
   border-top: 1px solid var(--line);
 }
-#stage-panel-7 > :is(.ba-approved-check, .rule-control) {
+.brd-validation-panel > :is(.ba-approved-check, .rule-control) {
   margin: 0;
 }
 .brd-validation-panel > .ba-approved-check {

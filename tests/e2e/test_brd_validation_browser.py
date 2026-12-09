@@ -80,10 +80,14 @@ def test_failed_uploaded_brd_shows_suggestions_preview_and_download():
         page.locator("#requirement-file").set_input_files(
             {"name": "Requirements.pdf", "mimeType": "application/pdf", "buffer": b"fixture"}
         )
+        playwright.expect(page.locator("h1")).to_have_text("Requirements")
+        page.get_by_role("tab", name="BRD validation").click()
+        assert saved_rules == []
+        page.locator("#ba-review").click()
         playwright.expect(page.locator("h1")).to_have_text("BRD validation")
         playwright.expect(page.locator("#ba-status")).to_have_text("BA provider unavailable.")
         playwright.expect(page.locator("#ba-review")).to_be_enabled()
-        assert saved_rules == []
+        assert saved_rules == [[]]
         playwright.expect(page.locator("#description")).to_be_hidden()
         page.locator("#rule-control > summary").click()
         page.locator("#business-rules").fill("Invalid rule")
@@ -99,7 +103,7 @@ def test_failed_uploaded_brd_shows_suggestions_preview_and_download():
         page.locator("#validate-requirements").click()
         panel = page.locator("#requirements-validation-report")
         playwright.expect(panel).to_contain_text("Reject a negative deposit.")
-        assert saved_rules == [[{"id": "BR-001", "description": "Reject a negative deposit."}]]
+        assert saved_rules == [[], [{"id": "BR-001", "description": "Reject a negative deposit."}]]
         page.locator("#preview-brd-draft").click()
         playwright.expect(page.locator("#brd-draft-text")).to_be_visible()
         playwright.expect(page.locator("#brd-draft-text")).to_have_value(

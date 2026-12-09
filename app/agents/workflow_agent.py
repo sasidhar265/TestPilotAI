@@ -3,7 +3,7 @@
 import json
 
 from app.agents import AgentKind, FunctionalAgentDescriptor
-from app.agents.agent_instructions import load_agent_instructions
+from app.agents.agent_instructions import load_agent_instructions, profile_knowledge_sources
 from app.agents.artifact_runner import ArtifactGenerationRunner
 from app.agents.business_analyst import BusinessAnalystAgent
 from app.agents.requirements_validation import RequirementsValidationAgent
@@ -13,7 +13,16 @@ from app.agents.workflow_knowledge_agent import WorkflowKnowledgeAgent
 from app.core.config import Settings
 from app.core.observability import publish_lifecycle_event
 from app.schemas.models import GenerateRequest
-from app.schemas.workflow_models import ScenarioHandoff, Scenarios, Stories, StoryHandoff
+from app.schemas.workflow_models import (
+    Scenario,
+    ScenarioHandoff,
+    Scenarios,
+    Stories,
+    StoryHandoff,
+    TestPlanDraft,
+    TestPlanRequest,
+    TestPlanResult,
+)
 
 
 class WorkflowAgent:
@@ -23,6 +32,49 @@ class WorkflowAgent:
         self.knowledge = WorkflowKnowledgeAgent(settings)
         self.business_analyst = BusinessAnalystAgent(settings)
         self.requirements_validator = RequirementsValidationAgent(settings)
+
+    async def test_plan(self, handoff: TestPlanRequest) -> TestPlanResult:
+        from app.services.workspace_policy import apply_rules
+
+        request = apply_rules(handoff.request, self.settings)
+        sources, _, limitations = self.business_analyst.knowledge(stage="test_cases")
+        sources.extend(
+            {**source, "authority": "reference_only"}
+            for source in profile_knowledge_sources(self.settings.agent_profile, self.settings)
+            if not source["id"].startswith("review-")
+        )
+        publish_lifecycle_event(
+            "Knowledge Agent",
+            "prepare_test_plan_knowledge",
+            "success",
+            f"Prepared {len(sources)} workspace knowledge sources for test planning.",
+        )
+        result = await self.runner.generate_structured(
+            StructuredAgentDefinition(
+                TestPlanDraft,
+                "Test planning timed out.",
+                "No test plan was returned.",
+                "The generated test plan was invalid.",
+            ),
+            instructions=load_agent_instructions("test-planning"),
+            llm_model=request.llm_model,
+            prompt=json.dumps(
+                {
+                    "requirements": request.model_dump(
+                        mode="json", exclude={"uploaded_brd_receipt"}
+                    ),
+                    "reviewed_stories": handoff.stories.model_dump() if handoff.stories else None,
+                    "knowledge_sources": sources,
+                    "knowledge_limitations": limitations,
+                    "output_schema": TestPlanDraft.model_json_schema(),
+                }
+            ),
+        )
+        return TestPlanResult(
+            **result.model_dump(),
+            knowledge_sources=[source["id"] for source in sources],
+            knowledge_limitations=limitations,
+        )
 
     async def stories(self, request: GenerateRequest) -> Stories:
         from app.services.workspace_policy import apply_rules
@@ -193,13 +245,13 @@ class WorkflowAgent:
         )
 
 
-def test_case_request(handoff: ScenarioHandoff) -> GenerateRequest:
+def _test_case_context(handoff: ScenarioHandoff) -> str:
     stories = handoff.stories.model_dump(mode="json")
     scenarios = handoff.scenarios.model_dump(mode="json")
     for payload in (stories, scenarios):
         payload.pop("generation_source", None)
         payload.pop("memory_key", None)
-    context = "\n\n".join(
+    return "\n\n".join(
         [
             handoff.request.additional_context,
             load_agent_instructions("workflow-test-cases"),
@@ -207,12 +259,65 @@ def test_case_request(handoff: ScenarioHandoff) -> GenerateRequest:
             json.dumps(scenarios),
         ]
     )
-    if len(context) > 100_000:
-        raise ValueError(
-            "Reviewed stories and scenarios exceed the 100,000-character generation context "
-            "limit. Reduce the handoff size or split the requirements into smaller batches."
+
+
+def test_case_request(handoff: ScenarioHandoff) -> GenerateRequest:
+    return GenerateRequest(
+        **{**handoff.request.model_dump(), "additional_context": _test_case_context(handoff)}
+    )
+
+
+def select_test_scenarios(handoff: ScenarioHandoff, scenarios: list[Scenario]) -> ScenarioHandoff:
+    criteria_by_story: dict[str, set[str]] = {}
+    for scenario in scenarios:
+        criteria_by_story.setdefault(scenario.story_id, set()).update(scenario.acceptance_criteria)
+    stories = [
+        story.model_copy(
+            update={
+                "acceptance_criteria": [
+                    criterion
+                    for criterion in story.acceptance_criteria
+                    if criterion in criteria_by_story[story.id]
+                ]
+            }
         )
-    return GenerateRequest(**{**handoff.request.model_dump(), "additional_context": context})
+        for story in handoff.stories.stories
+        if story.id in criteria_by_story
+    ]
+    return ScenarioHandoff(
+        request=handoff.request,
+        stories=handoff.stories.model_copy(update={"stories": stories}),
+        scenarios=handoff.scenarios.model_copy(update={"scenarios": scenarios}),
+    )
+
+
+def test_case_batches(
+    handoff: ScenarioHandoff, *, max_scenarios: int | None = None
+) -> list[ScenarioHandoff]:
+    """Split oversized handoffs without dropping scenario content or traceability."""
+    if (max_scenarios is None or len(handoff.scenarios.scenarios) <= max_scenarios) and (
+        len(_test_case_context(handoff)) <= 100_000
+    ):
+        return [handoff]
+
+    batches: list[ScenarioHandoff] = []
+    start = 0
+    scenarios = handoff.scenarios.scenarios
+    while start < len(scenarios):
+        stop = min(start + (max_scenarios or 20), len(scenarios))
+        while True:
+            batch = select_test_scenarios(handoff, scenarios[start:stop])
+            if len(_test_case_context(batch)) <= 100_000:
+                batches.append(batch)
+                break
+            if stop == start + 1:
+                raise ValueError(
+                    f"Scenario {scenarios[start].id} and its source context exceed the "
+                    "generation limit even when processed alone."
+                )
+            stop = start + (stop - start) // 2
+        start = stop
+    return batches
 
 
 STORY_AGENT = FunctionalAgentDescriptor(

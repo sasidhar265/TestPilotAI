@@ -1,4 +1,4 @@
-"""Exercise all five tabs and handoffs using deterministic provider responses."""
+"""Exercise workflow stages and handoffs using deterministic provider responses."""
 
 import copy
 import json
@@ -15,7 +15,7 @@ from app.services.appearance import Appearance
 
 @pytest.mark.skipif(os.environ.get("RUN_BROWSER_TESTS") != "1", reason="Opt-in browser check")
 @pytest.mark.parametrize("mode", ["manual", "automation", "non_functional"])
-def test_five_stage_workflow_and_source_invalidation(mode):
+def test_workflow_stage_handoffs_and_source_invalidation(mode):
     pw = pytest.importorskip("playwright.sync_api")
     static = Path(__file__).parents[2] / "app/static"
     fixture = json.loads(Path("automation/frameworks/repository/Input/Workflow.Json").read_text())
@@ -135,6 +135,17 @@ def test_five_stage_workflow_and_source_invalidation(mode):
                 "request_fingerprint": "fixture",
             }
         elif path == "/api/workflow/intent":
+            if r.request.post_data_json["description"] == "Generate automated test cases.":
+                r.fulfill(
+                    json={
+                        "workflow": "clarify",
+                        "summary": "Automated tests requested.",
+                        "questions": ["Which testing type should the cases cover?"],
+                        "generation_target": "automation",
+                        "testing_type": None,
+                    }
+                )
+                return
             result = {
                 "workflow": "stories",
                 "summary": "Create explicitly requested user stories.",
@@ -146,6 +157,20 @@ def test_five_stage_workflow_and_source_invalidation(mode):
             assert r.request.post_data_json["llm_model"] == provider
             pending_stories.append(r)
             return
+        elif path == "/api/workflow/test-plan":
+            payload = r.request.post_data_json
+            assert payload["request"]["llm_model"] == provider
+            assert payload["stories"] == handoff["stories"]
+            result = {
+                "scope": "Cover health endpoint responses. Exclude unrelated services.",
+                "risks": (
+                    "- High priority: service availability. Exercise recovery.\n"
+                    "- Medium priority: stale status."
+                ),
+                "exit_criteria": "1. All smoke tests pass.\n2. Critical defects are resolved.",
+                "knowledge_sources": ["WORKSPACE-TESTING"],
+                "knowledge_limitations": [],
+            }
         elif path == "/api/workflow/jira-stories":
             payload = r.request.post_data_json
             assert payload["project_key"] == "TEST"
@@ -165,6 +190,7 @@ def test_five_stage_workflow_and_source_invalidation(mode):
             assert r.request.post_data_json["request"]["llm_model"] == provider
             result = handoff["scenarios"]
             assert r.request.post_data_json["stories"] == handoff["stories"]
+            assert "REVIEWED TEST PLAN" in r.request.post_data_json["request"]["additional_context"]
         elif path in ("/api/workflow/validate-stories", "/api/workflow/validate-scenarios"):
             result = r.request.post_data_json
             if path.endswith("validate-stories") and not result["stories"]["stories"][0]["title"]:
@@ -287,6 +313,20 @@ def test_five_stage_workflow_and_source_invalidation(mode):
         assert 0 < run_box["y"] - provider_box["y"] - provider_box["height"] < 100
         page.screenshot(path="/tmp/workflow-input-mobile.png", full_page=True)
         page.set_viewport_size({"width": 1440, "height": 1000})
+        if mode == "manual":
+            page.locator("#description").fill("Generate automated test cases.")
+            page.locator("#generate").click()
+            page.locator("#task-interpretation").get_by_role(
+                "link", name="Open test planning"
+            ).click()
+            pw.expect(page.locator("#manual-testing-type")).to_have_value("")
+            page.locator("#manual-testing-type").select_option("api")
+            page.locator("#plan-scope").fill("Health endpoint")
+            page.locator("#plan-risks").fill("Service availability")
+            page.locator("#plan-exit-criteria").fill("Smoke tests pass")
+            page.get_by_role("button", name="Save plan and continue to requirements").click()
+            pw.expect(page.locator("h1")).to_have_text("Requirements")
+            pw.expect(page.locator("#generate")).to_be_enabled()
         if mode == "automation":
             page.locator("#requirement-file").set_input_files(
                 {
@@ -295,6 +335,9 @@ def test_five_stage_workflow_and_source_invalidation(mode):
                     "buffer": b"Browser upload fixture",
                 }
             )
+            pw.expect(page.locator("h1")).to_have_text("Requirements")
+            page.get_by_role("tab", name="BRD validation").click()
+            page.locator("#ba-review").click()
             pw.expect(page.locator("#ba-status")).to_have_text("BA provider unavailable.")
             page.get_by_role("button", name="Edit requirements").click()
             pw.expect(page.locator("#file-name")).to_have_text("Requirements.pdf")
@@ -361,7 +404,7 @@ def test_five_stage_workflow_and_source_invalidation(mode):
         else:
             pw.expect(page.locator("#description")).to_have_value(handoff["request"]["description"])
         pw.expect(page.get_by_role("tab")).to_have_count(9)
-        pw.expect(page.locator(".studio-layout")).to_be_hidden()
+        pw.expect(page.locator('.studio-layout[data-quality-view="requirements"]')).to_be_hidden()
         pw.expect(page.locator("h1")).to_have_text("Stories")
         page.locator("#stage-tab-1").focus()
         page.keyboard.press("ArrowRight")
@@ -450,6 +493,20 @@ def test_five_stage_workflow_and_source_invalidation(mode):
         handoff["stories"]["stories"][0]["title"] = "Review the supplied requirements"
         page.locator("#review-stories").click()
         pw.expect(page.locator("h1")).to_have_text("Test planning")
+        plan_checkmark = page.locator("#stage-tab-8 .stage-indicator")
+        pw.expect(plan_checkmark).to_be_hidden()
+        pw.expect(page.locator("#plan-scope")).to_have_value(
+            "• Cover health endpoint responses.\n• Exclude unrelated services."
+        )
+        pw.expect(page.locator("#plan-risks")).to_have_value(
+            "• High priority: service availability. Exercise recovery.\n"
+            "• Medium priority: stale status."
+        )
+        pw.expect(page.locator("#plan-exit-criteria")).to_have_value(
+            "• All smoke tests pass.\n• Critical defects are resolved."
+        )
+        pw.expect(page.locator("#generation-overlay")).to_be_hidden()
+        pw.expect(page.get_by_role("heading", name="Test lead evaluation")).to_be_visible()
         pw.expect(page.locator("#output-target option")).to_have_text(
             [
                 "Manual functional tests",
@@ -468,11 +525,22 @@ def test_five_stage_workflow_and_source_invalidation(mode):
         )
         if mode == "non_functional":
             page.locator("#manual-testing-type").select_option("database")
+        with page.expect_response("**/api/workflow/test-plan"):
+            page.locator("#draft-test-plan").click()
+        pw.expect(page.locator("#generation-overlay")).to_be_hidden()
+        page.locator("#test-plan-knowledge summary").click()
+        pw.expect(page.locator("#test-plan-sources")).to_have_text("WORKSPACE-TESTING")
         page.locator("#plan-scope").fill("Health endpoint responses")
         page.locator("#plan-risks").fill("Service availability is the highest priority.")
         page.locator("#plan-exit-criteria").fill("All smoke tests pass.")
         page.locator("#test-planning-form button[type=submit]").click()
+        pw.expect(page.locator("#test-plan-status")).to_contain_text("approve the AI draft")
+        page.locator("#test-plan-evaluation").fill("Scope, risk and exit criteria reviewed.")
+        page.locator("#approve-test-plan").check()
+        page.locator("#test-planning-form button[type=submit]").click()
         pw.expect(page.locator("h1")).to_have_text("Scenarios")
+        pw.expect(page.locator("#scenario-plan-scope li")).to_have_text("Health endpoint responses")
+        pw.expect(plan_checkmark).to_be_visible()
         pw.expect(page.locator("#scenario-test-options-label")).to_contain_text(
             "Database testing" if mode == "non_functional" else "API testing"
         )
@@ -594,7 +662,9 @@ def test_five_stage_workflow_and_source_invalidation(mode):
             pw.expect(page.locator("#stage-execution-results")).to_contain_text("Passed")
         else:
             page.locator("#review-cases").click()
-            pw.expect(page.locator("#stage-run")).to_be_disabled()
+            pw.expect(page.locator("h1")).to_have_text("Execution")
+            pw.expect(page.locator("#stage-run")).to_be_hidden()
+            pw.expect(page.locator("#stage-execution-reason")).to_be_hidden()
             pw.expect(page.locator("#save-stage-manual")).to_be_disabled()
             confirm_readiness()
             page.locator(".stage-manual-row select").select_option("passed")
@@ -608,7 +678,7 @@ def test_five_stage_workflow_and_source_invalidation(mode):
             page.locator("#completion-cycle").select_option("regression")
             pw.expect(page.locator("#completion-evidence")).to_contain_text("Known limitation")
             page.locator("#copy-draft-exit-criteria").click()
-            pw.expect(page.locator("#completion-criteria")).to_have_value("All smoke tests pass.")
+            pw.expect(page.locator("#completion-criteria")).to_have_value("• All smoke tests pass.")
             page.locator("#completion-criteria-status").select_option("met")
             page.locator("#completion-risks").fill("Known minor limitation.")
             page.locator("#completion-decision").select_option("proceed")
@@ -643,6 +713,11 @@ def test_five_stage_workflow_and_source_invalidation(mode):
             page.locator("#case-test-options").get_by_role("link", name="Edit test plan").click()
             page.locator("#manual-testing-type").select_option("ui")
             assert page.evaluate("suite") is not None
+            with page.expect_response("**/api/workflow/test-plan"):
+                page.locator("#draft-test-plan").click()
+            pw.expect(page.locator("#generation-overlay")).to_be_hidden()
+            page.locator("#test-plan-evaluation").fill("Updated for UI coverage.")
+            page.locator("#approve-test-plan").check()
             page.locator("#test-planning-form button[type=submit]").click()
             pw.expect(page.locator("#stage-status")).to_contain_text("Regenerate scenario coverage")
             pw.expect(page.locator("#scenario-test-options-label")).to_contain_text("UI testing")

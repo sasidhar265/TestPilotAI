@@ -1067,10 +1067,19 @@ Workspace navigation groups related tools under expandable parents. Knowledge co
 
 Quality workspace has focused Requirements (`/`), Stories (`/?view=stories`), Scenarios (`/?view=scenarios`), Test cases (`/?view=test-cases`) and Automation packs (`/?view=automation`) views. Switching these views, including browser back/forward, retains the current in-memory drafts, approvals and suite. The Execution view (`/?view=execution`) shows the active suite execution plan and results. Progress & execution (`/progress`) contains Execution intelligence and execution history; the product explorer lives under Auto finance → Products (`/products`), and application usage has its own Usage page (`/usage`). Reloading the application does not persist in-memory drafts.
 
-BRD validation sits between Requirements and Stories. Attaching a document in Requirements automatically opens BRD validation and starts its readiness review. Use Review BRD to retry or review text or Jira input. The review uses the source supplied in Requirements. The review shows a summary, eight review areas, prioritized findings, owner questions and knowledge provenance. It uses approved baseline sources and domain rules, with reference-only catalogue context and exact quotation checks. Missing approved knowledge downgrades readiness; review does not grant business approval or assert regulatory compliance. Use BRD validation to run the approved-source alignment check, review findings and download a proposed BRD when an uploaded document is blocked. Reports are hidden when their source changes.
+BRD validation sits between Requirements and Stories. After attaching a document in Requirements, choose an AI provider and the workflow you want. To evaluate the document, select Review BRD in Requirements after attaching it, or open BRD validation and select Review BRD there. For admins, Run task also starts BRD review when a document is attached. Text and Jira sources can also be reviewed from BRD validation. The review uses the source supplied in Requirements. The review shows a summary, eight review areas, prioritized findings, owner questions and knowledge provenance. It uses approved baseline sources and domain rules, with reference-only catalogue context and exact quotation checks. Missing approved knowledge downgrades readiness; review does not grant business approval or assert regulatory compliance. Use BRD validation to run the approved-source alignment check, review findings and download a proposed BRD when an uploaded document is blocked. Reports are hidden when their source changes.
 
 After Stories, **Test planning** captures test output, testing type, scope, risks and priorities, and exit criteria
 for the current browser workspace draft. Review the plan when designing Scenarios.
+Continuing from reviewed stories drafts a plan with the selected AI provider. **Draft with AI**
+can regenerate it using the current test output and type. The draft uses the requirements,
+reviewed stories, active profile knowledge, approved business sources, and applicable rules.
+Use **Knowledge supplied to the AI** to see which sources were available. A test lead or
+admin can record an evaluation and approve the draft in the workspace. Other testers can
+copy an evaluation request to share with their lead and record the feedback they receive.
+The saved scope, priorities and exit criteria carry forward into scenario and test case design.
+If a direct request needs clarification, open **Test planning** and save the missing choices.
+The workspace returns to **Requirements**, where you can run the task again with the saved plan.
 For automated suites, prepare **Automation packs** before **Execution**. Manual suites go
 directly to **Execution**, including for functional testers. Confirm suite review, build,
 environment, and approved test data in the workspace before recording manual results or running
@@ -1098,6 +1107,11 @@ API operations as well as reflected in the UI:
 | Non-functional tester | Performance/database cases and JMeter/SQL/Oracle script operations |
 | Test lead | All testing choices and operations; no user administration |
 | Admin | All operations, including user management |
+
+The workflow starts with Requirements, BRD validation and Stories for every role.
+Testing roles also see Test planning, Scenarios, Test cases and Execution. Automation
+testers get Automation packs, and non-functional testers get Test scripts for performance
+and database packs. Test leads and admins see Automation packs and Test completion.
 
 New accounts default to Functional tester. The existing general `user` role migrates to Test lead
 so existing testing access is preserved. The migration preserves identities and password hashes
