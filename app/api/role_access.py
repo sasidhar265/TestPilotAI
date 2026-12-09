@@ -18,6 +18,7 @@ GENERATION_PATHS = frozenset(
         "/api/generate/expand",
         "/api/jira/generate",
         "/api/workflow/test-cases",
+        "/api/workflow/test-plan",
         "/api/reviews",
     }
 )
@@ -59,9 +60,18 @@ def operation_allowed(role: str, path: str, method: str, view: str = "") -> bool
         return access["automation"]
     if path.startswith("/api/script-packs/"):
         return access["non_functional"]
-    if path == "/" and view in {"automation", "execution"}:
-        return access["automation"]
-    if path == "/" and view in {"scenarios", "test-cases"}:
+    if path == "/" and view == "automation":
+        return access["automation_workspace"]
+    if path == "/" and view == "test-completion":
+        return access["test_completion"]
+    if path.startswith("/api/stlc/cycles/") and path.endswith("/completion") and method == "POST":
+        return False  # Only admins and test leads pass the role check above.
+    if path == "/" and view in {
+        "test-planning",
+        "scenarios",
+        "test-cases",
+        "execution",
+    }:
         return access["test_cases"]
     if role == "ba":
         if path in {"/quality-lifecycle", "/progress"}:
@@ -144,6 +154,11 @@ async def enforce_role_access(
         return  # OrganizationHttpMiddleware handles authentication and view-only guests.
     if not operation_allowed(role, path, request.method, request.query_params.get("view", "")):
         raise HTTPException(403, "Your role does not permit this operation")
+    expected_domain = request.headers.get("x-domain-profile")
+    if expected_domain and expected_domain != settings.agent_profile:
+        raise HTTPException(
+            409, "The active domain changed. Reopen the workspace before continuing."
+        )
     if request.method not in {"POST", "PUT", "PATCH"} or role in {"admin", "test_lead"}:
         return
     content_type = request.headers.get("content-type", "")

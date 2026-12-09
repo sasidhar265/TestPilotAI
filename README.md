@@ -350,12 +350,11 @@ For an existing Render service, deploy this code, set that variable in **Environ
 and choose **Save and deploy**. Keep `APP_PASSWORD`, `SESSION_SECRET`, and `API_AUTH_TOKEN`
 configured. Normal sign-in remains available and gives the account its usual access.
 
-Guests must select the button to receive a signed HttpOnly guest cookie. They can only view
-**Quality workspace** and **Progress & execution**. A banner explains this limitation;
-other navigation is hidden, and the server rejects other pages, APIs, and write operations.
-Guests cannot generate tests, run executions, change data, or administer accounts. They can
-browse execution history and download its reports. Guest access does not grant an administrator
-identity. Signing out clears the guest cookie; signing in replaces guest access with the account.
+Guests select the button to receive a signed HttpOnly guest cookie and open Requirements,
+Stories, and Test cases. Each session can submit one PDF or Word document up to 5 MB and
+generate up to five stories and ten linked manual test cases using GitHub Copilot. Results
+are displayed in the guest browser tab. Saved workspace data, automation, execution history,
+reports, and administration require sign-in. Signing out clears the guest cookie.
 
 The absolute deadline is checked on every request, including existing guest sessions; restarting
 the service does not extend it. Open guest tabs return to sign-in at expiry. Remove or empty the
@@ -889,7 +888,9 @@ The `/api/stlc` API exposes requirement versions, baselines, suite versions, cyc
 attempts, imports, defects, Jira actions and reviewed bundle export. Audit actors come from
 the signed-in session; bearer-token calls are identified as `api-service`. Open local
 installations record `local-development`. Lifecycle snapshots and audit history survive
-application restarts. Formal closure/sign-off and multi-framework CI remain subsequent work.
+application restarts. Test completion records a test lead or administrator’s recommendation
+against the selected cycle’s current evidence. A later attempt or defect update marks the
+prior recommendation as out of date. Multi-framework CI remains subsequent work.
 
 ## Shared automation framework structure
 
@@ -1065,7 +1066,28 @@ Workspace navigation groups related tools under expandable parents. Knowledge co
 
 Quality workspace has focused Requirements (`/`), Stories (`/?view=stories`), Scenarios (`/?view=scenarios`), Test cases (`/?view=test-cases`) and Automation packs (`/?view=automation`) views. Switching these views, including browser back/forward, retains the current in-memory drafts, approvals and suite. The Execution view (`/?view=execution`) shows the active suite execution plan and results. Progress & execution (`/progress`) contains Execution intelligence and execution history; the product explorer lives under Auto finance → Products (`/products`), and application usage has its own Usage page (`/usage`). Reloading the application does not persist in-memory drafts.
 
-Requirements exposes senior auto-finance BRD review alongside story generation using one shared text, document or Jira source. The review shows a summary, eight review areas, prioritized findings, owner questions and knowledge provenance. It uses approved baseline sources and domain rules, with reference-only catalogue context and exact quotation checks. Missing approved knowledge downgrades readiness; review does not grant business approval or assert regulatory compliance. The approved-source alignment check is available in Requirements, and downstream server gates remain. Reports are hidden when their source changes.
+BRD validation sits between Requirements and Stories. After attaching a document in Requirements, choose an AI provider and the workflow you want. To evaluate the document, select Review BRD in Requirements after attaching it, or open BRD validation and select Review BRD there. For admins, Run task also starts BRD review when a document is attached. Text and Jira sources can also be reviewed from BRD validation. The review uses the source supplied in Requirements. The review shows a summary, eight review areas, prioritized findings, owner questions and knowledge provenance. It uses approved baseline sources and domain rules, with reference-only catalogue context and exact quotation checks. Missing approved knowledge downgrades readiness; review does not grant business approval or assert regulatory compliance. Use BRD validation to run the approved-source alignment check, review findings and download a proposed BRD when an uploaded document is blocked. Reports are hidden when their source changes.
+
+After Stories, **Test planning** captures test output, testing type, scope, risks and priorities, and exit criteria
+for the current browser workspace draft. Review the plan when designing Scenarios.
+Continuing from reviewed stories drafts a plan with the selected AI provider. **Draft with AI**
+can regenerate it using the current test output and type. The draft uses the requirements,
+reviewed stories, active profile knowledge, approved business sources, and applicable rules.
+Use **Knowledge supplied to the AI** to see which sources were available. A test lead or
+admin can record an evaluation and approve the draft in the workspace. Other testers can
+copy an evaluation request to share with their lead and record the feedback they receive.
+The saved scope, priorities and exit criteria carry forward into scenario and test case design.
+If a direct request needs clarification, open **Test planning** and save the missing choices.
+The workspace returns to **Requirements**, where you can run the task again with the saved plan.
+For automated suites, prepare **Automation packs** before **Execution**. Manual suites go
+directly to **Execution**, including for functional testers. Confirm suite review, build,
+environment, and approved test data in the workspace before recording manual results or running
+automation. The readiness confirmation belongs to the active workspace suite.
+
+**Test completion** uses saved versioned cycles managed by the lifecycle API. Select a cycle
+to review coverage, results, and open defects. A test lead or administrator can record an
+exit-criteria assessment, residual risks, and a proceed or hold recommendation. The workspace
+draft's exit criteria can be copied into the selected cycle's recommendation after review.
 
 Functional scenario and test-case generation uses a senior test analyst lens, with BRD/story
 traceability, risk-based coverage and observable expected results. Automation scenarios, C#
@@ -1084,6 +1106,11 @@ API operations as well as reflected in the UI:
 | Non-functional tester | Performance/database cases and JMeter/SQL/Oracle script operations |
 | Test lead | All testing choices and operations; no user administration |
 | Admin | All operations, including user management |
+
+The workflow starts with Requirements, BRD validation and Stories for every role.
+Testing roles also see Test planning, Scenarios, Test cases and Execution. Automation
+testers get Automation packs, and non-functional testers get Test scripts for performance
+and database packs. Test leads and admins see Automation packs and Test completion.
 
 New accounts default to Functional tester. The existing general `user` role migrates to Test lead
 so existing testing access is preserved. The migration preserves identities and password hashes
@@ -1204,6 +1231,18 @@ Profiles and the active selection persist in `domain_profiles.db` beside the use
 database. Include this file alongside `knowledge_agents.db` in deployment backups.
 These settings are workspace-wide and require administrator access to change.
 
+The built-in **Generic IT**, **Banking** and **Insurance** profiles provide starting guidance.
+Banking and Insurance include reference review topics. Supply approved policy in a custom
+profile baseline when the project needs an authoritative source. The built-in profiles
+leave company-specific policies and thresholds to the business owner.
+
+BRD validation uses common review areas across domains and records the domain profile alongside
+the knowledge fingerprint in the report. Auto Finance retains its specialist review areas and
+guide checks. Shared rules are scoped to the active profile. Existing Auto Finance rules stay in
+their Markdown section and other profiles store rules in `profile-rules/` beside the user
+database. Include that directory in backups. Workspace drafts are also scoped by profile and
+revision. Reopen the workspace after a profile change to load the corresponding draft.
+
 The browser regression suite uses a temporary database and real local application:
 
 ```bash
@@ -1232,8 +1271,9 @@ AI Assure contains coverage/traceability and AI usage. Administration contains
 user management (administrators only), guides and API documentation.
 
 **Requirements** is the home page at `/` and opens after login for every role.
-Paste requirements or add a document or Jira source, choose the available test output,
-testing type and AI provider, then review the BRD or generate stories. Drafts remain
+Paste requirements or add a document or Jira source, choose an AI provider, then review the BRD or
+generate stories. Choose test output and testing type in Test planning before generating scenarios.
+Direct requests can specify the intended output and testing type in the prompt. Drafts remain
 available while navigating the workspace. Settings remains the gear beside the
 profile button.
 

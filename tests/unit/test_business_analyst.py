@@ -7,7 +7,13 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import HTTPException
 
-from app.agents.business_analyst import AREAS, BAAssessment, BADomainCheck, BusinessAnalystAgent
+from app.agents.business_analyst import (
+    AREAS,
+    GENERAL_AREAS,
+    BAAssessment,
+    BADomainCheck,
+    BusinessAnalystAgent,
+)
 from app.agents.requirements_validation import Evidence
 from app.core.config import Settings
 from app.schemas.models import GenerateRequest
@@ -328,3 +334,46 @@ def test_alignment_excludes_outside_scope_and_missing_knowledge():
     assert metrics["alignment_unassessable"] == 1
     assert alignment_metrics([])["alignment_percent"] is None
     assert alignment_metrics([check("conflict")])["alignment_percent"] == 0
+
+
+@pytest.mark.parametrize(
+    ("profile", "document"),
+    [
+        ("generic-it", "A service must record the status of its background jobs."),
+        ("banking", "A transfer must show a final posting status to the account holder."),
+        ("insurance", "A policy cancellation must show its effective date to the policy holder."),
+    ],
+)
+def test_domain_reviews_use_neutral_areas_and_profile_sources(tmp_path, profile, document):
+    settings = Settings(
+        _env_file=None,
+        agent_profile=profile,
+        auto_finance_domain_enabled=False,
+        user_database_path=tmp_path / "users.db",
+    )
+    reviewer = BusinessAnalystAgent(settings)
+    result = assessment(topics=(), document=document).model_dump()
+    for item, area in zip(result["areas"], GENERAL_AREAS, strict=True):
+        item["area"] = area
+    sources, _, _, _ = reviewer.review_knowledge(GenerateRequest(description=document))
+    topics = [source for source in sources if source["id"].startswith("DOMAIN-REVIEW:")]
+    assert len(topics) == (0 if profile == "generic-it" else 1)
+    assert not any(source["id"].startswith("UK-AUTO-FINANCE:") for source in sources)
+    for topic in topics:
+        result["domain_checks"].append(
+            {
+                "topic_id": topic["id"],
+                "status": "covered",
+                "reason": "The BRD covers this criterion.",
+                "recommendation": "Confirm the behavior with the policy owner.",
+                "document_quote": document,
+                "evidence": [{"source_id": topic["id"], "quote": topic["content"].splitlines()[0]}],
+            }
+        )
+    reviewer.runner.generate_structured = AsyncMock(
+        return_value=BAAssessment.model_validate(result)
+    )
+    report = asyncio.run(reviewer.review(GenerateRequest(description=document)))
+    assert report.domain_profile == profile
+    assert report.outcome == "needs_clarification"
+    assert report.domain_validation.topics_reviewed == len(topics)

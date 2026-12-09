@@ -31,6 +31,7 @@ AGENT_SKILLS = {
     "reqforge": ("reviewed-test-design",),
     "story-generator": ("reviewed-test-design",),
     "scenario-generator": ("reviewed-test-design",),
+    "test-planning": ("reviewed-test-design",),
     "workflow-test-cases": ("reviewed-test-design",),
     "manual-test-generator": ("reviewed-test-design",),
     "manual-testing-specialist": ("reviewed-test-design",),
@@ -58,6 +59,7 @@ AGENT_FILES = {
     "requirements-validation": "requirements-validation.agent.md",
     "story-generator": "story-generator.agent.md",
     "scenario-generator": "scenario-generator.agent.md",
+    "test-planning": "test-planning.agent.md",
     "workflow-test-cases": "workflow-test-cases.agent.md",
     "multi-language": "multi-language.agent.md",
     "business-rules": "business-rules.agent.md",
@@ -93,12 +95,19 @@ def _instruction_body(path: Path) -> str:
     return body
 
 
-def load_agent_instructions(agent_id: str) -> str:
+def load_agent_instructions(agent_id: str, *, include_shared_rules: bool = True) -> str:
     """Return the instruction body from an allowlisted custom-agent Markdown file."""
     filename = AGENT_FILES.get(agent_id)
     if filename is None:
         raise KeyError(f"Unknown Markdown agent: {agent_id}")
-    sections = [_instruction_body(AGENT_DIRECTORY / filename)]
+    body = _instruction_body(AGENT_DIRECTORY / filename)
+    if agent_id == "business-rules" and not include_shared_rules:
+        from app.services.workspace_policy import RULES_END, RULES_START
+
+        before, _, rules = body.partition(RULES_START)
+        if rules:
+            body = before + rules.partition(RULES_END)[2]
+    sections = [body]
     skill_ids = AGENT_SKILLS.get(filename.removesuffix(".agent.md"), ())
     if skill_ids:
         sections.append("## Application skills")
@@ -163,7 +172,11 @@ def profile_knowledge_sources(
 
 
 def load_profile_instructions(
-    profile: str, agent_id: str | None = None, settings: "Settings | None" = None
+    profile: str,
+    agent_id: str | None = None,
+    settings: "Settings | None" = None,
+    *,
+    include_knowledge: bool = True,
 ) -> str:
     """Load common and optional per-agent project policy from a safe profile directory."""
     if not _PROFILE_NAME.fullmatch(profile):
@@ -190,7 +203,7 @@ def load_profile_instructions(
         override = directory / f"{agent_id}.md"
         if override.is_file():
             sections.append(_instruction_body(override))
-    for source in profile_knowledge_sources(profile, settings):
+    for source in profile_knowledge_sources(profile, settings) if include_knowledge else []:
         sections.append("PROJECT KNOWLEDGE SOURCE: " + source["id"] + "\n" + source["content"])
     return "\n\n".join(sections)
 
@@ -203,7 +216,9 @@ def generation_agent_instructions(
         "automation": "automation-test-generator",
     }.get(target)
     sections = [
-        load_agent_instructions("business-rules"),
+        load_agent_instructions(
+            "business-rules", include_shared_rules=profile == "auto-finance-quotation"
+        ),
         load_agent_instructions("decision-agent"),
     ]
     sections.append(load_profile_instructions(profile, "decision-agent", settings))

@@ -50,6 +50,31 @@ class StoryHandoff(BaseModel):
         return self
 
 
+class TestPlanRequest(BaseModel):
+    request: GenerateRequest
+    stories: Stories | None = None
+
+    @model_validator(mode="after")
+    def validate_stories(self) -> "TestPlanRequest":
+        if self.stories is not None:
+            StoryHandoff(request=self.request, stories=self.stories)
+        return self
+
+
+PlanText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+class TestPlanDraft(BaseModel):
+    scope: PlanText
+    risks: PlanText
+    exit_criteria: PlanText
+
+
+class TestPlanResult(TestPlanDraft):
+    knowledge_sources: list[str]
+    knowledge_limitations: list[str]
+
+
 class JiraStoriesRequest(StoryHandoff):
     project_key: str = Field(pattern=r"^[A-Z][A-Z0-9_]*$", max_length=100)
     issue_type: Annotated[

@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import ValidationError
 
@@ -17,9 +17,15 @@ from app.agents.prompt_orchestrator import PromptIntent, PromptOrchestrator
 from app.agents.requirements_validation import RequirementsReport, RequirementsValidationAgent
 from app.agents.runner import CopilotGenerationError
 from app.agents.test_case_validator import TestCaseValidatorAgent
-from app.agents.workflow_agent import WorkflowAgent, test_case_request
+from app.agents.workflow_agent import (
+    WorkflowAgent,
+    select_test_scenarios,
+    test_case_batches,
+    test_case_request,
+)
 from app.api.automation_routes import run_configured_bdd
 from app.api.dependencies import get_multi_agent_pipeline
+from app.core.auth import GUEST_COOKIE, guest_session_expiry
 from app.core.config import Settings, get_settings
 from app.core.observability import (
     generation_cancellations,
@@ -29,15 +35,25 @@ from app.core.observability import (
 )
 from app.integrations.jira import JiraClient
 from app.orchestration.pipeline import MultiAgentTestPipeline
-from app.schemas.models import AutomationRunRequest, GenerateRequest, SuiteRequest
+from app.schemas.models import AutomationRunRequest, GenerateRequest, SuiteRequest, TestSuite
 from app.schemas.workflow_models import (
     JiraStoriesRequest,
     ScenarioHandoff,
     Scenarios,
     Stories,
     StoryHandoff,
+    TestPlanRequest,
+    TestPlanResult,
 )
 from app.services.document_ingestion import DocumentIngestionError, DocumentIngestionService
+from app.services.guest_generation import (
+    GUEST_FILE_TYPES,
+    GUEST_UPLOAD_BYTES,
+    GuestGenerationResult,
+    GuestQuotaExceeded,
+    generate_guest_preview,
+    guest_generation_budget,
+)
 from app.services.knowledge_context import KnowledgePreviewRequest, knowledge_context
 from app.services.pdf_exporter import brd_draft_to_pdf
 from app.services.uploaded_brd import issue_brd_receipt
@@ -57,6 +73,34 @@ class ExecutionPlanRequest(SuiteRequest):
 
 Config = Annotated[Settings, Depends(get_settings)]
 Pipeline = Annotated[MultiAgentTestPipeline, Depends(get_multi_agent_pipeline)]
+
+
+@router.post("/guest-generation", include_in_schema=False)
+async def guest_generation(
+    request: Request, file: UploadFile, settings: Config, response: Response
+) -> GuestGenerationResult:
+    session = request.cookies.get(GUEST_COOKIE, "")
+    expires = guest_session_expiry(session, settings)
+    if expires is None:
+        raise HTTPException(403, "Start a guest session to use this preview.")
+    filename = file.filename or ""
+    if Path(filename).suffix.casefold() not in GUEST_FILE_TYPES:
+        raise HTTPException(422, "Upload a PDF or Word (.docx) document.")
+    content = await file.read(GUEST_UPLOAD_BYTES + 1)
+    if not content or len(content) > GUEST_UPLOAD_BYTES:
+        raise HTTPException(422, "Upload a non-empty document no larger than 5 MB.")
+    try:
+        guest_generation_budget.reserve(session, expires)
+        async with asyncio.timeout(90):
+            result = await generate_guest_preview(filename, content, settings)
+    except GuestQuotaExceeded as error:
+        raise HTTPException(429, str(error)) from error
+    except DocumentIngestionError as error:
+        raise HTTPException(422, "Could not read requirements from this document.") from error
+    except (CopilotGenerationError, ValueError, OSError) as error:
+        raise HTTPException(503, "Guest generation could not be completed.") from error
+    response.headers["Cache-Control"] = "no-store"
+    return result
 
 
 @router.post("/intent", response_model=PromptIntent)
@@ -204,6 +248,17 @@ async def create_stories(request: GenerateRequest, settings: Config) -> Stories:
         lifecycle_events.complete(request_id)
 
 
+@router.post("/test-plan", response_model=TestPlanResult)
+async def draft_test_plan(request: TestPlanRequest, settings: Config) -> TestPlanResult:
+    with stage_operation("Test planning"):
+        try:
+            return await WorkflowAgent(settings).test_plan(request)
+        except CopilotGenerationError as error:
+            raise HTTPException(503, str(error)) from error
+        except (OSError, ValueError) as error:
+            raise HTTPException(422, str(error)) from error
+
+
 @router.post("/scenarios", response_model=Scenarios)
 async def create_scenarios(request: StoryHandoff, settings: Config) -> Scenarios:
     with stage_operation("Scenario generation"):
@@ -219,17 +274,46 @@ async def create_scenarios(request: StoryHandoff, settings: Config) -> Scenarios
 async def create_cases(request: ScenarioHandoff, pipeline: Pipeline) -> dict[str, Any]:
     with stage_operation("Test case generation"):
         try:
-            source = test_case_request(request)
-            result = await pipeline.run(source)
-            covered = {
-                ref for case in result.suite.test_cases for ref in case.acceptance_criteria_covered
-            }
-            required = {scenario.id for scenario in request.scenarios.scenarios}
-            required.update(story.id for story in request.stories.stories)
-            if not required <= covered:
-                raise ValueError(
-                    "Generated cases did not cover all story/scenario IDs. Retry generation."
+            batches = test_case_batches(request)
+            suites: list[TestSuite] = []
+            for index, batch in enumerate(batches, start=1):
+                if len(batches) > 1:
+                    publish_lifecycle_event(
+                        "Test Case Agent",
+                        "generate_test_case_batch",
+                        "running",
+                        f"Generating batch {index} of {len(batches)} "
+                        f"for {len(batch.scenarios.scenarios)} reviewed scenarios.",
+                    )
+                source = test_case_request(batch)
+                result = await pipeline.run(source)
+                suite = link_story_coverage(batch, result.suite)
+                missing = missing_scenario_ids(batch, suite)
+                if not missing:
+                    suites.append(suite)
+                    continue
+                suites.extend(await repair_scenario_coverage(batch, suite, missing, pipeline))
+            combined = suites[0] if len(suites) == 1 else combine_test_case_batches(suites)
+            remaining = missing_scenario_ids(request, combined)
+            if remaining:
+                message = "Generated cases still lack story/scenario coverage for: " + ", ".join(
+                    sorted(remaining)
                 )
+                publish_lifecycle_event("Workflow coverage", "validation_basis", "failed", message)
+                raise ValueError(message)
+            publish_lifecycle_event(
+                "Workflow coverage",
+                "validation_basis",
+                "passed",
+                f"All {len(request.scenarios.scenarios)} reviewed scenarios have linked cases.",
+            )
+            source_request = source if len(batches) == 1 else request.request
+            validation = (
+                result.validation
+                if len(suites) == 1 and combined == result.suite
+                else TestCaseValidatorAgent().validate(source_request, combined)
+            )
+            return {"suite": combined, "validation": validation, "source_request": source_request}
         except ValidationError as error:
             raise HTTPException(
                 422,
@@ -240,7 +324,83 @@ async def create_cases(request: ScenarioHandoff, pipeline: Pipeline) -> dict[str
             raise HTTPException(422, str(error)) from error
         except CopilotGenerationError as error:
             raise HTTPException(503, str(error)) from error
-        return {"suite": result.suite, "validation": result.validation, "source_request": source}
+
+
+def missing_scenario_ids(handoff: ScenarioHandoff, suite: TestSuite) -> set[str]:
+    covered = {ref for case in suite.test_cases for ref in case.acceptance_criteria_covered}
+    return {scenario.id for scenario in handoff.scenarios.scenarios} - covered
+
+
+def link_story_coverage(handoff: ScenarioHandoff, suite: TestSuite) -> TestSuite:
+    owners = {scenario.id: scenario.story_id for scenario in handoff.scenarios.scenarios}
+    cases = []
+    for case in suite.test_cases:
+        refs = list(case.acceptance_criteria_covered)
+        for ref in case.acceptance_criteria_covered:
+            scenario_id = ref.strip().upper()
+            if scenario_id in owners:
+                refs.extend((scenario_id, owners[scenario_id]))
+        cases.append(
+            case.model_copy(update={"acceptance_criteria_covered": list(dict.fromkeys(refs))})
+        )
+    if cases == suite.test_cases:
+        return suite
+    return suite.model_copy(update={"test_cases": cases, "memory_key": None})
+
+
+async def repair_scenario_coverage(
+    batch: ScenarioHandoff, suite: TestSuite, missing: set[str], pipeline: MultiAgentTestPipeline
+) -> list[TestSuite]:
+    publish_lifecycle_event(
+        "Workflow coverage",
+        "validation_basis",
+        "pending",
+        f"Generating cases for {len(missing)} uncovered scenarios: {', '.join(sorted(missing))}.",
+    )
+    subset = select_test_scenarios(
+        batch, [scenario for scenario in batch.scenarios.scenarios if scenario.id in missing]
+    )
+    repair_source = subset.request.model_copy(
+        update={
+            "additional_context": subset.request.additional_context
+            + "\n\nCOVERAGE REPAIR: Generate cases only for the supplied reviewed scenarios. "
+            "Return each supplied SC-ID verbatim in acceptance_criteria_covered."
+        }
+    )
+    recovered = [suite]
+    for group in test_case_batches(
+        subset.model_copy(update={"request": repair_source}), max_scenarios=4
+    ):
+        result = await pipeline.run(test_case_request(group))
+        ids = {scenario.id for scenario in group.scenarios.scenarios}
+        repaired = link_story_coverage(group, result.suite)
+        linked_cases = [
+            case
+            for case in repaired.test_cases
+            if ids.intersection(case.acceptance_criteria_covered)
+        ]
+        if linked_cases:
+            recovered.append(repaired.model_copy(update={"test_cases": linked_cases}))
+    return recovered
+
+
+def combine_test_case_batches(suites: list[TestSuite]) -> TestSuite:
+    cases = [case for suite in suites for case in suite.test_cases]
+    return suites[0].model_copy(
+        update={
+            "test_cases": [
+                case.model_copy(update={"id": f"TC-{index:03d}"})
+                for index, case in enumerate(cases, start=1)
+            ],
+            "assumptions": list(
+                dict.fromkeys(note for suite in suites for note in suite.assumptions)
+            ),
+            "coverage_notes": list(
+                dict.fromkeys(note for suite in suites for note in suite.coverage_notes)
+            ),
+            "memory_key": None,
+        }
+    )
 
 
 def execution_plan(request: ExecutionPlanRequest, settings: Settings) -> dict[str, Any]:

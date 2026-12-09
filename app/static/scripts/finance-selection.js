@@ -1,12 +1,14 @@
-(() => {
+(async () => {
   window.financeCalculationContext = () => {
+    if (window.workspaceDomain?.finance === false) return null;
     try {
       return JSON.parse(sessionStorage.getItem("finance-reference-calculation") || "null");
     } catch {
       return null;
     }
   };
-  if (document.body.dataset.guest === "true") return;
+  await window.workspaceDomainReady;
+  if (document.body.dataset.guest === "true" || window.workspaceDomain?.finance === false) return;
   const reference = window.financeCalculationContext();
   if (reference) {
     document.getElementById("finance-reference-status").hidden = false;

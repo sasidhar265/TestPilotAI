@@ -10,8 +10,16 @@ import pytest
 from pydantic import ValidationError
 
 from app.agents.workflow_agent import WorkflowAgent
+from app.agents.workflow_agent import test_case_batches as build_batches
 from app.agents.workflow_agent import test_case_request as build_request
-from app.api.workflow_routes import ExecutionPlanRequest, create_cases, execution_plan
+from app.api.workflow_routes import (
+    ExecutionPlanRequest,
+    create_cases,
+    execution_plan,
+    link_story_coverage,
+    missing_scenario_ids,
+    repair_scenario_coverage,
+)
 from app.core.config import Settings
 from app.schemas.models import GenerateRequest, GenerationTarget
 from app.schemas.workflow_models import ScenarioHandoff, Scenarios, Stories, StoryHandoff
@@ -57,6 +65,38 @@ def test_conversion_preserves_source_target_and_traceability_instructions():
     assert "acceptance_criteria_covered" in result.additional_context
 
 
+def test_large_reviewed_handoff_keeps_all_scenarios_and_source_context():
+    data = copy.deepcopy(FIXTURES["approved-scenarios"]["body"])
+    story = data["stories"]["stories"][0]
+    scenario = data["scenarios"]["scenarios"][0]
+    data["request"]["additional_context"] = "Reviewed test plan: preserve the exit criteria."
+    data["stories"]["stories"] = [{**story, "id": f"ST-{i:03d}"} for i in range(1, 23)]
+    data["scenarios"]["scenarios"] = [
+        {
+            **scenario,
+            "id": f"SC-{i:03d}",
+            "story_id": f"ST-{(i - 1) % 22 + 1:03d}",
+            "action": "Verify the source behavior. " * 48,
+            "expected_result": "The result matches the approved criteria. " * 42,
+        }
+        for i in range(1, 62)
+    ]
+    source = ScenarioHandoff.model_validate(data)
+    batches = build_batches(source)
+    assert len(batches) > 1
+    assert [scenario for batch in batches for scenario in batch.scenarios.scenarios] == (
+        source.scenarios.scenarios
+    )
+    assert {story.id for batch in batches for story in batch.stories.stories} == {
+        story.id for story in source.stories.stories
+    }
+    for batch in batches:
+        request = build_request(batch)
+        assert request.description == source.request.description
+        assert request.additional_context.startswith(source.request.additional_context)
+        assert len(request.additional_context) <= 100_000
+
+
 @pytest.mark.asyncio
 async def test_agents_load_markdown_and_validate_provider_output(tmp_path):
     source = handoff()
@@ -80,6 +120,33 @@ async def test_agents_load_markdown_and_validate_provider_output(tmp_path):
     call = agent.runner.generate_structured.call_args
     assert "stage 3" in call.kwargs["instructions"]
     assert call.args[0].output_model is Scenarios
+
+
+@pytest.mark.asyncio
+async def test_coverage_repair_preserves_cases_and_requests_only_missing_scenarios():
+    from tests.integration.test_automation_execution_agent import automation_suite
+
+    data = copy.deepcopy(FIXTURES["approved-scenarios"]["body"])
+    scenarios = data["scenarios"]["scenarios"]
+    scenarios.append({**scenarios[0], "id": "SC-002"})
+    source = ScenarioHandoff.model_validate(data)
+    first = automation_suite()
+    first.test_cases[0].acceptance_criteria_covered = ["sc-001"]
+    second = automation_suite()
+    second.test_cases[0].acceptance_criteria_covered = ["SC-002"]
+    pipeline = SimpleNamespace(run=AsyncMock(return_value=SimpleNamespace(suite=second)))
+
+    linked = link_story_coverage(source, first)
+    assert linked.test_cases[0].acceptance_criteria_covered[-2:] == ["SC-001", "ST-001"]
+    missing = missing_scenario_ids(source, linked)
+    assert missing == {"SC-002"}
+    recovered = await repair_scenario_coverage(source, linked, missing, pipeline)
+    assert recovered[0] == linked
+    assert recovered[1].test_cases[0].acceptance_criteria_covered == ["SC-002", "ST-001"]
+    request = pipeline.run.call_args.args[0]
+    assert request.llm_model == source.request.llm_model
+    assert '"SC-001"' not in request.additional_context
+    assert '"SC-002"' in request.additional_context
 
 
 @pytest.mark.asyncio

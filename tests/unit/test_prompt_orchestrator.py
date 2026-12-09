@@ -10,7 +10,7 @@ from app.agents.artifact_runner import ArtifactGenerationRunner
 from app.agents.prompt_orchestrator import PromptIntent, PromptOrchestrator
 from app.core.config import Settings
 from app.main import app
-from app.schemas.models import GenerateRequest, LlmModel
+from app.schemas.models import GenerateRequest, GenerationTarget, LlmModel, ManualTestingType
 from app.services.website_inspection import WebsiteInspection, WebsiteInspectionService, WebsitePage
 
 
@@ -20,7 +20,12 @@ def test_intent_endpoint_uses_structured_ai_and_selected_provider(monkeypatch, w
 
     async def understand(self, definition, **kwargs):
         calls.append(kwargs)
-        return PromptIntent(workflow=workflow, summary="Interpret the actual requested outcome.")
+        return PromptIntent(
+            workflow=workflow,
+            summary="Interpret the actual requested outcome.",
+            generation_target=GenerationTarget.AUTOMATION,
+            testing_type=ManualTestingType.API,
+        )
 
     monkeypatch.setattr(ArtifactGenerationRunner, "generate_structured", understand)
     with TestClient(app) as client:
@@ -112,3 +117,22 @@ def test_semantic_framework_dispatch_does_not_require_keyword_command(monkeypatc
     assert result["workflow"] == "prompt-result"
     assert result["intent"]["workflow"] == "website-framework"
     assert result["result"]["archive_base64"]
+
+
+@pytest.mark.asyncio
+async def test_direct_test_case_request_only_asks_for_missing_choice(monkeypatch):
+    async def understand(self, definition, **kwargs):
+        return PromptIntent(
+            workflow="test-cases",
+            summary="The request calls for automated tests.",
+            generation_target=GenerationTarget.AUTOMATION,
+        )
+
+    monkeypatch.setattr(ArtifactGenerationRunner, "generate_structured", understand)
+    orchestrator = PromptOrchestrator(Settings())
+    intent = await orchestrator.interpret(
+        GenerateRequest(description="Create automated tests for the supplied requirements.")
+    )
+    assert intent.workflow == "clarify"
+    assert intent.generation_target == GenerationTarget.AUTOMATION
+    assert intent.questions == ["Which testing type should this coverage use?"]

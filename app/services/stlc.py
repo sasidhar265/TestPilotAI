@@ -16,6 +16,7 @@ from uuid import uuid4
 from app.schemas.stlc_models import (
     AttemptInput,
     BaselineInput,
+    CompletionInput,
     CycleInput,
     DefectInput,
     DefectUpdate,
@@ -467,6 +468,19 @@ class LifecycleStore:
         suite = next(s for s in data["suites"] if s["id"] == cycle["suite_id"])
         baseline = next(b for b in data["baselines"] if b["id"] == cycle["baseline_id"])
         attempts = [a for a in data["attempts"] if a["cycle_id"] == cycle_id]
+        defects = [d for d in data["defects"] if d["cycle_id"] == cycle_id]
+        return self.cycle_evidence(cycle, suite, baseline, attempts, defects) | {
+            "impacts": [i for i in data["impacts"] if i["suite_id"] == suite["id"]],
+        }
+
+    @staticmethod
+    def cycle_evidence(
+        cycle: dict[str, Any],
+        suite: dict[str, Any],
+        baseline: dict[str, Any],
+        attempts: list[dict[str, Any]],
+        defects: list[dict[str, Any]],
+    ) -> dict[str, Any]:
         latest = {a["case_id"]: a for a in attempts}
         counts = {
             status: sum(
@@ -487,6 +501,9 @@ class LifecycleStore:
                 }
             )
         executed = counts["passed"] + counts["failed"]
+        version = hashlib.sha256(
+            json.dumps([attempts, defects], sort_keys=True).encode()
+        ).hexdigest()
         return {
             "cycle": cycle,
             "total": len(suite["mappings"]),
@@ -496,9 +513,42 @@ class LifecycleStore:
             "matrix": matrix,
             "latest": latest,
             "attempts": attempts,
-            "defects": [d for d in data["defects"] if d["cycle_id"] == cycle_id],
-            "impacts": [i for i in data["impacts"] if i["suite_id"] == suite["id"]],
+            "defects": defects,
+            "evidence_version": version,
         }
+
+    def completion(
+        self, cycle_id: str, payload: CompletionInput | None = None, actor: str = ""
+    ) -> dict[str, Any]:
+        with self.transaction() as db:
+            cycle = self.get(db, cycle_id, "cycle")
+            suite = self.get(db, cycle["suite_id"], "suite")
+            baseline = self.get(db, cycle["baseline_id"], "baseline")
+            attempts = [a for a in self.all(db, "attempt") if a["cycle_id"] == cycle_id]
+            defects = [d for d in self.all(db, "defect") if d["cycle_id"] == cycle_id]
+            evidence = self.cycle_evidence(cycle, suite, baseline, attempts, defects)
+            evidence = {
+                key: evidence[key]
+                for key in ("cycle", "counts", "total", "matrix", "defects", "evidence_version")
+            }
+            previous = [c for c in self.all(db, "completion") if c["cycle_id"] == cycle_id]
+            latest = previous[-1] if previous else None
+            if payload is not None:
+                if evidence["counts"]["not-run"] == evidence["total"]:
+                    raise LifecycleError("Record execution evidence before assessing completion")
+                if payload.evidence_version != evidence["evidence_version"]:
+                    raise LifecycleError(
+                        "Cycle evidence changed. Reload it before recording a recommendation"
+                    )
+                details = payload.model_dump()
+                if not latest or any(latest[key] != value for key, value in details.items()):
+                    latest = self.create(
+                        db,
+                        "completion",
+                        details | {"cycle_id": cycle_id, "evidence": evidence},
+                        actor,
+                    )
+            return evidence | {"completion": latest}
 
     def pack(self, cycle_id: str, payload: PackInput, actor: str) -> bytes:
         with self.transaction() as db:

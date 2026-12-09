@@ -14,6 +14,7 @@ from app.schemas.models import BusinessRule, GenerateRequest, TestSuite
 from app.schemas.stlc_models import (
     AttemptInput,
     BaselineInput,
+    CompletionInput,
     CycleInput,
     DefectInput,
     DefectUpdate,
@@ -90,6 +91,18 @@ def cycle(payload: CycleInput, storage: Store, identity: Actor) -> dict[str, Any
 @router.get("/cycles/{identifier}/report")
 def report(identifier: str, storage: Store) -> dict[str, Any]:
     return storage.report(identifier)
+
+
+@router.get("/cycles/{identifier}/completion")
+def completion(identifier: str, storage: Store) -> dict[str, Any]:
+    return storage.completion(identifier)
+
+
+@router.post("/cycles/{identifier}/completion")
+def record_completion(
+    identifier: str, payload: CompletionInput, storage: Store, identity: Actor
+) -> dict[str, Any]:
+    return storage.completion(identifier, payload, identity)
 
 
 @router.post("/cycles/{identifier}/attempts", status_code=201)

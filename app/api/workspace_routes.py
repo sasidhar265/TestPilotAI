@@ -49,17 +49,20 @@ class SharedRules(BaseModel):
 
 
 @router.get("/workspace/rules")
-async def read_rules() -> SharedRules:
+async def read_rules(settings: Annotated[Settings, Depends(get_settings)]) -> SharedRules:
     try:
-        return SharedRules(business_rules=load_business_rules())
+        return SharedRules(business_rules=load_business_rules(settings))
     except (OSError, ValueError) as error:
         raise HTTPException(422, "Shared rules file is missing or invalid") from error
 
 
 @router.put("/workspace/rules")
-async def write_rules(request: SharedRules) -> SharedRules:
+async def write_rules(
+    request: SharedRules,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SharedRules:
     try:
-        save_business_rules(request.business_rules)
+        save_business_rules(request.business_rules, settings)
         return request
     except ValueError as error:
         raise HTTPException(422, str(error)) from error

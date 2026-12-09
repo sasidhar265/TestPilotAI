@@ -14,6 +14,7 @@ from app.schemas.models import TestSuite as Suite
 from app.schemas.stlc_models import (
     AttemptInput,
     BaselineInput,
+    CompletionInput,
     CycleInput,
     DefectInput,
     DefectUpdate,
@@ -102,6 +103,47 @@ def prepared(storage):
         "author",
     )
     return req, baseline, snapshot, cycle
+
+
+def test_completion_is_bound_to_cycle_evidence(storage):
+    _, _, _, cycle = prepared(storage)
+    cycle_id = cycle["id"]
+    initial = storage.completion(cycle_id)
+    payload = CompletionInput(
+        evidence_version=initial["evidence_version"],
+        exit_criteria="All smoke cases pass.",
+        criteria_status="not_met",
+        residual_risks="Service availability is unverified.",
+        recommendation="hold",
+        rationale="The smoke case returned an unexpected result.",
+    )
+    with pytest.raises(LifecycleError, match="Record execution evidence"):
+        storage.completion(cycle_id, payload, "lead")
+    attempt = storage.record_attempt(
+        cycle_id,
+        AttemptInput(
+            case_id="TC-001",
+            status="failed",
+            actual="HTTP 500",
+            steps=[dict(step=1, status="failed", actual="HTTP 500")],
+        ),
+        "tester",
+    )
+    with pytest.raises(LifecycleError, match="evidence changed"):
+        storage.completion(cycle_id, payload, "lead")
+    evidence = storage.completion(cycle_id)
+    payload = payload.model_copy(update={"evidence_version": evidence["evidence_version"]})
+    saved = storage.completion(cycle_id, payload, "lead")["completion"]
+    assert saved["created_by"] == "lead"
+    assert saved["evidence"]["counts"]["failed"] == 1
+    assert storage.completion(cycle_id, payload, "lead")["completion"]["id"] == saved["id"]
+    storage.defect(
+        DefectInput(attempt_id=attempt["id"], title="Unexpected error", severity="major"), "tester"
+    )
+    current = storage.completion(cycle_id)
+    assert current["completion"] == saved
+    assert current["evidence_version"] != saved["evidence_version"]
+    assert current["defects"][0]["status"] == "open"
 
 
 def test_version_change_preserves_baseline_results_and_blocks_new_cycle(storage):

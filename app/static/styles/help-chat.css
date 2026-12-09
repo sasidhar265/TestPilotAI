@@ -1,7 +1,14 @@
+.help-chat-launcher,
+.help-chat-dialog {
+  --help-chat-bottom: max(
+    calc(20px + env(safe-area-inset-bottom, 0px)),
+    var(--help-chat-banner-clearance, 0px)
+  );
+}
 .help-chat-launcher {
   position: fixed;
   right: calc(20px + env(safe-area-inset-right, 0px));
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  bottom: var(--help-chat-bottom);
   z-index: 80;
   display: flex;
   align-items: center;
@@ -42,10 +49,10 @@
   box-sizing: border-box;
   position: fixed;
   inset: auto calc(20px + env(safe-area-inset-right, 0px))
-    calc(80px + env(safe-area-inset-bottom, 0px)) auto;
+    calc(var(--help-chat-bottom) + 60px) auto;
   margin: 0;
   width: min(440px, calc(100% - 40px));
-  max-height: calc(100dvh - 100px - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - var(--help-chat-bottom) - 80px);
   padding: 18px;
   overflow: auto;
   color: var(--ink, CanvasText);

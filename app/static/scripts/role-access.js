@@ -1,14 +1,19 @@
 /* Server-issued capabilities govern visible actions; APIs enforce the same permissions. */
 (() => {
   let access = null;
-  const unrestricted = {generation_targets: ["manual", "automation", "non_functional", "both"], stories: true, scenarios: true, test_cases: true, automation: true, non_functional: true, admin: true};
+  const guestViews = new Set(["requirements", "stories", "test-cases"]);
+  const unrestricted = {generation_targets: ["manual", "automation", "non_functional", "both"], business_analysis: true, stories: true, scenarios: true, test_cases: true, automation: true, automation_workspace: true, test_completion: true, non_functional: true, admin: true};
   const restrict = (element, allowed) => {
     if (element) element.toggleAttribute("data-role-hidden", !allowed);
   };
   const canNavigate = (url) => {
-    if (!access) return true;
     const target = new URL(url, location.origin);
     const view = target.searchParams.get("view");
+    if (document.body.dataset.guest === "true") {
+      return target.origin !== location.origin || target.pathname === "/login" ||
+        (target.pathname === "/" && guestViews.has(view || "requirements"));
+    }
+    if (!access) return true;
     if (target.pathname === "/admin/users") return access.admin;
     const stage = window.workflowStages.find(stage => stage.view === view);
     if (target.pathname === "/" && stage && !["requirements", "stories"].includes(view)) return access[stage.permission];
@@ -28,8 +33,17 @@
       restrict(link, canNavigate(link.href));
       if (document.body.dataset.role === "ba" && link.dataset.workflowStep === "requirements") link.href = "/?view=requirements";
     });
-    window.workflowStages.slice(2).forEach((stage, index) => restrict(document.getElementById(`stage-tab-${index + 3}`), access[stage.permission]));
+    window.workflowStages.forEach(stage => restrict(document.getElementById(`stage-tab-${stage.id}`), canNavigate(window.workflowStageUrl(stage.view))));
+    const packStage = window.workflowStages.find(stage => stage.view === "automation");
+    const packTitle = window.workflowStageTitle(packStage);
+    document.querySelectorAll('#stage-tab-6 strong, #automation-title, .primary-nav a[href="/?view=automation"] span')
+      .forEach(element => { element.textContent = packTitle; });
+    if (location.pathname === "/" && document.body.dataset.qualityView === "automation" &&
+        canNavigate(location.href) && document.querySelector(".topbar h1").textContent !== packTitle)
+      window.navigateWorkspace(location.pathname + location.search, false);
     restrict(document.getElementById("review-stories"), access.scenarios);
+    restrict(document.getElementById("test-completion-form"), access.test_completion);
+    restrict(document.getElementById("continue-to-test-completion"), access.test_completion);
     restrict(document.getElementById("stage-scenarios"), access.scenarios);
     restrict(document.getElementById("stage-cases"), access.test_cases);
     document.querySelectorAll("[data-automation-control]").forEach(element => restrict(element, access.automation));

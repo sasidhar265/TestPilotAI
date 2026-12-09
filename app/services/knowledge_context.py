@@ -94,7 +94,7 @@ def knowledge_context(
         )
         if selected:
             grounded = ground_request(request, pack)
-            shared = {r.id: r for r in load_business_rules()}
+            shared = {r.id: r for r in load_business_rules(settings)}
             for rule in grounded.business_rules:
                 if rule.id in shared and shared[rule.id] != rule:
                     raise ValueError(f"Rule {rule.id} conflicts with the shared business rules")
@@ -147,7 +147,7 @@ def knowledge_context(
         "review_scope": review_scope,
         "domain": domain,
         "approved_sources": [s for s in sources if s["authority"] == "approved_business_source"],
-        "shared_rules": [r.model_dump() for r in load_business_rules()],
+        "shared_rules": [r.model_dump() for r in load_business_rules(settings)],
         "request_rules": [r.model_dump() for r in request.business_rules],
         "uploaded_brd_present": bool(request.uploaded_brd_receipt),
         "limitations": limitations,

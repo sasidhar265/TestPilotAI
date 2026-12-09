@@ -43,6 +43,17 @@ def test_role_choices_and_navigation(role):
         assert len(profile_requests) == 1
         pw.expect(page.locator(".topbar h1")).to_have_text("Requirements")
         pw.expect(page.locator("#stage-tab-1")).to_have_attribute("aria-selected", "true")
+        expected_tabs = ["Requirements", "BRD validation", "Stories"]
+        if role != "ba":
+            expected_tabs += ["Test planning", "Scenarios", "Test cases"]
+            if role == "non_functional_tester":
+                expected_tabs.append("Test scripts")
+            elif role != "functional_tester":
+                expected_tabs.append("Automation packs")
+            expected_tabs.append("Execution")
+            if role in {"test_lead", "admin"}:
+                expected_tabs.append("Test completion")
+        pw.expect(page.locator(".stage-tabs [role=tab]:visible strong")).to_have_text(expected_tabs)
         pw.expect(page.locator("#description")).to_be_visible()
         pw.expect(page.get_by_role("link", name="New Chat", exact=True)).to_have_count(0)
         pw.expect(page.locator("#profile-name")).to_have_text("Role Reviewer")
@@ -63,23 +74,34 @@ def test_role_choices_and_navigation(role):
             pw.expect(page.locator("#stage-tab-3")).to_be_hidden()
             pw.expect(page.locator("#review-stories")).to_be_hidden()
             page.evaluate("window.navigateWorkspace('/?view=ba-agent')")
-            pw.expect(page).to_have_url("http://localhost/?view=requirements")
+            pw.expect(page).to_have_url("http://localhost/?view=brd-validation")
             pw.expect(page.locator("#ba-review")).to_be_visible()
         else:
             pw.expect(page.locator("#stage-tab-4")).to_be_visible()
-        if access["automation"]:
+        if access["automation_workspace"]:
             pw.expect(page.locator("#stage-tab-6")).to_be_visible()
         else:
             pw.expect(page.locator("#stage-tab-6")).to_be_hidden()
+            current_url = page.url
             page.evaluate("window.navigateWorkspace('/?view=automation')")
-            assert page.url in {
-                "http://localhost" + access["home_path"],
-                "http://localhost/?view=requirements",
-            }
+            assert page.url == current_url
+        if role == "functional_tester":
+            page.get_by_role("tab", name="Execution").click()
+            pw.expect(page.locator("h1")).to_have_text("Execution")
+            pw.expect(page.locator("#stage-run")).to_be_hidden()
         if role == "non_functional_tester":
             assert page.locator("#manual-testing-type option").evaluate_all(
                 "ns => ns.map(n=>n.value)"
             ) == ["performance", "database"]
+            page.get_by_role("tab", name="Test scripts").click()
+            pw.expect(page.locator(".topbar h1")).to_have_text("Test scripts")
+            pw.expect(page.locator("#automation-title")).to_have_text("Test scripts")
+            pw.expect(page.get_by_role("button", name="Build test scripts")).to_be_visible()
+            pw.expect(page.locator('[data-suite-action="generate-step-definitions"]')).to_be_hidden()
+        if not access["test_completion"]:
+            current_url = page.url
+            page.evaluate("window.navigateWorkspace('/?view=test-completion')")
+            assert page.url == current_url
         if role != "ba":
             page.evaluate("window.navigateWorkspace('/progress')")
             if access["automation"]:

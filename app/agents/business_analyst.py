@@ -9,7 +9,11 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents import AgentKind, FunctionalAgentDescriptor
-from app.agents.agent_instructions import load_agent_instructions, load_profile_instructions
+from app.agents.agent_instructions import (
+    load_agent_instructions,
+    load_profile_instructions,
+    profile_knowledge_sources,
+)
 from app.agents.artifact_runner import ArtifactGenerationRunner
 from app.agents.requirements_validation import BusinessBaseline, Evidence
 from app.agents.runner import StructuredAgentDefinition
@@ -31,6 +35,13 @@ AREAS = (
     "acceptance_and_testability",
     "operations_and_non_functional",
 )
+GENERAL_AREAS = tuple(
+    {
+        "products_and_journeys": "actors_and_workflows",
+        "financial_expectations": "outcomes_and_measurement",
+    }.get(area, area)
+    for area in AREAS
+)
 
 
 class ReviewModel(BaseModel):
@@ -43,6 +54,8 @@ class BAArea(ReviewModel):
         "products_and_journeys",
         "business_rules_and_decisions",
         "financial_expectations",
+        "actors_and_workflows",
+        "outcomes_and_measurement",
         "data_and_integrations",
         "exceptions_and_controls",
         "acceptance_and_testability",
@@ -123,6 +136,7 @@ class BAReport(BAAssessment):
     knowledge_limitations: list[str]
     domain_validation: BADomainValidation
     domain_scope: DomainScope
+    domain_profile: str = "auto-finance-quotation"
     business_approval: Literal["not_granted"] = "not_granted"
     regulatory_compliance: Literal["not_assessed"] = "not_assessed"
 
@@ -132,7 +146,7 @@ class BusinessAnalystAgent:
         id="business-analyst",
         name="BA Agent",
         kind=AgentKind.VALIDATOR,
-        purpose="Senior auto-finance business analysis of BRD scope, gaps and readiness.",
+        purpose="Senior domain-aware business analysis of BRD scope, gaps and readiness.",
         runtime="configured-ai-providers-with-deterministic-evidence-gate",
         capabilities=("brd-review", "domain-analysis", "document-summary", "source-citations"),
         instruction_file=".github/agents/business-analyst.agent.md",
@@ -226,6 +240,17 @@ class BusinessAnalystAgent:
                 limitations.append(
                     "The UK finance guide reference topics are unavailable or invalid."
                 )
+        else:
+            sources.extend(
+                {
+                    **source,
+                    "id": f"DOMAIN-REVIEW:{source['id']}",
+                    "version": hashlib.sha256(source["content"].encode()).hexdigest()[:12],
+                    "owner": "Domain profile",
+                }
+                for source in profile_knowledge_sources(self.settings.agent_profile, self.settings)
+                if source["id"].startswith("review-")
+            )
         from app.services.knowledge_agents import published_reference_sources
 
         sources.extend(published_reference_sources(self.settings, stage))
@@ -245,7 +270,24 @@ class BusinessAnalystAgent:
     ) -> tuple[list[dict[str, str]], str, list[str], DomainScope]:
         available, _, limitations = self.knowledge(include_guide_units=True)
         guide = [source for source in available if source["id"].startswith("UK-AUTO-FINANCE:")]
-        selected, scope = scope_guide_sources(request, guide)
+        if self.settings.agent_profile == "auto-finance-quotation":
+            selected, scope = scope_guide_sources(request, guide)
+        else:
+            selected = []
+            scope = {
+                "product": "",
+                "journeys": [],
+                "vehicle_condition": "",
+                "scope_status": "identified",
+                "scope_basis": ["Use the functionality and boundaries stated in the BRD."],
+                "included_topics": [
+                    source["title"]
+                    for source in available
+                    if source["id"].startswith("DOMAIN-REVIEW:")
+                ],
+                "excluded_topics": [],
+                "excluded_journeys": [],
+            }
         sources = []
         for source in available:
             if source["id"].startswith("UK-AUTO-FINANCE:"):
@@ -307,7 +349,13 @@ class BusinessAnalystAgent:
             raise HTTPException(
                 422, "Knowledge sources must have unique IDs for citation verification."
             )
-        domain_topics = [s for s in sources if s["id"].startswith("UK-AUTO-FINANCE:")]
+        domain_topics = [
+            source
+            for source in sources
+            if source["id"].startswith(("UK-AUTO-FINANCE:", "DOMAIN-REVIEW:"))
+        ]
+        auto_finance = self.settings.agent_profile == "auto-finance-quotation"
+        review_areas = AREAS if auto_finance else GENERAL_AREAS
         prompt = json.dumps(
             {
                 "brd": request.description,
@@ -315,22 +363,15 @@ class BusinessAnalystAgent:
                 "additional_context": request.additional_context,
                 "knowledge_sources": sources,
                 "knowledge_limitations": limitations,
-                "required_review_areas": AREAS,
+                "required_review_areas": review_areas,
                 "required_domain_topics": [
                     {key: source[key] for key in ("id", "title", "authority", "path")}
                     for source in domain_topics
                 ],
                 "selected_domain_scope": review_scope,
                 "scope_constraints": (
-                    "Assess the stated BRD criteria, not a whole auto-finance implementation. "
-                    "Do not report missing endpoints or processes for excluded journeys. "
-                    "PCP final-payment and return concepts can inform quote values; they do not "
-                    "require a return, contract-signing or settlement endpoint. New-vehicle quote "
-                    "scope does not require used-vehicle history or MOT checks. Do not require "
-                    "trade-in or negative-equity handling unless it is in the BRD criteria. "
-                    "If a required policy is absent from the supplied knowledge, identify a "
-                    "domain-knowledge gap rather than claiming the BRD must add "
-                    "unrelated functionality."
+                    "Evaluate only functionality in scope. Cite the criterion that makes a "
+                    "topic applicable. Ask for approved policy when expected behavior is missing."
                 ),
             },
             ensure_ascii=False,
@@ -342,7 +383,7 @@ class BusinessAnalystAgent:
         document = " ".join(request.description.split())
 
         def validate(assessment: BAAssessment) -> BAAssessment:
-            if {a.area for a in assessment.areas} != set(AREAS):
+            if {a.area for a in assessment.areas} != set(review_areas):
                 raise ValueError("Assess every review area exactly once.")
             for area in assessment.areas:
                 if area.status == "covered" and not area.document_quote.strip():
@@ -363,7 +404,7 @@ class BusinessAnalystAgent:
             required = {source["id"] for source in domain_topics}
             returned = [check.topic_id for check in assessment.domain_checks]
             if len(returned) != len(required) or set(returned) != required:
-                raise ValueError("Assess every supplied UK domain topic exactly once.")
+                raise ValueError("Assess every supplied domain topic exactly once.")
             for check in assessment.domain_checks:
                 if check.status == "gap" and check.gap_origin == "none":
                     raise ValueError("Identify whether a gap is in the BRD or domain knowledge.")
@@ -405,7 +446,11 @@ class BusinessAnalystAgent:
                 "No BA review returned.",
                 "Invalid BA review returned.",
             ),
-            instructions=load_agent_instructions("business-analyst"),
+            instructions=load_agent_instructions("business-analyst")
+            + "\n\n"
+            + load_profile_instructions(
+                self.settings.agent_profile, "business-analyst", self.settings
+            ),
             prompt=prompt,
             validate=validate,
             llm_model=request.llm_model,
@@ -439,7 +484,7 @@ class BusinessAnalystAgent:
             "BA Agent review",
             "validation_basis",
             "passed",
-            f"Checked all {len(AREAS)} review areas, required BRD excerpts, "
+            f"Checked all {len(review_areas)} review areas, required BRD excerpts, "
             "BRD quotation grounding, and cited knowledge quotations against the loaded sources. "
             "Confirmed the knowledge fingerprint did not change during the review. "
             f"Review outcome: {assessment.outcome}. "
@@ -503,7 +548,7 @@ class BusinessAnalystAgent:
             else "passed"
             if domain_topics
             else "info",
-            f"Reviewed {len(assessment.domain_checks)} UK guide topics: "
+            f"Reviewed {len(assessment.domain_checks)} domain topics: "
             f"{counts['covered']} covered, {counts['gap']} gaps, {counts['conflict']} conflicts, "
             f"{counts['not_applicable']} outside scope. "
             "Returned citations checked; reference guidance only.",
@@ -517,4 +562,5 @@ class BusinessAnalystAgent:
             knowledge_limitations=limitations,
             domain_validation=domain_validation,
             domain_scope=review_scope,
+            domain_profile=self.settings.agent_profile,
         )

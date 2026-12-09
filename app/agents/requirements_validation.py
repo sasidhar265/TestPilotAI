@@ -146,7 +146,7 @@ class RequirementsValidationAgent:
             "Checking requirements against approved business sources.",
         )
         try:
-            request = apply_rules(request)
+            request = apply_rules(request, self.settings)
             fingerprint = hashlib.sha256(request.model_dump_json().encode()).hexdigest()
             chunks = [line.strip() for line in request.description.splitlines() if line.strip()]
             chunks.extend(f"{rule.id}: {rule.description}" for rule in request.business_rules)

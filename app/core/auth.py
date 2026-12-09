@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import hmac
+import secrets
 import time
 
 from app.core.config import Settings
@@ -11,6 +12,7 @@ from app.repositories.users import get_user
 SESSION_COOKIE = "quality_lifecycle_session"
 GUEST_COOKIE = "quality_lifecycle_guest"
 GUEST_SESSION_MAX_SECONDS = 10 * 60
+GUEST_GENERATION_PATH = "/api/workflow/guest-generation"
 GUEST_PAGES = frozenset({"/"})
 GUEST_READ_PATHS = GUEST_PAGES | {
     "/api/auth/profile",
@@ -23,7 +25,7 @@ def issue_guest_session(settings: Settings) -> str:
     if not settings.temporary_guest_access_active or deadline is None:
         raise ValueError("Guest access is unavailable")
     expires = min(int(deadline.timestamp()), int(time.time()) + GUEST_SESSION_MAX_SECONDS)
-    payload = f"guest.{expires}"
+    payload = f"guest.{expires}.{secrets.token_hex(16)}"
     signature = hmac.new(
         settings.session_secret_value.encode(), payload.encode(), hashlib.sha256
     ).hexdigest()
@@ -34,7 +36,7 @@ def guest_session_expiry(value: str, settings: Settings) -> int | None:
     if not valid_guest_session(value, settings):
         return None
     try:
-        _, expires, _ = value.split(".")
+        expires = value.split(".")[1]
         return int(expires)
     except ValueError:
         return None
@@ -44,8 +46,8 @@ def valid_guest_session(value: str, settings: Settings) -> bool:
     if not value or not settings.session_secret_value or not settings.temporary_guest_access_active:
         return False
     try:
-        marker, expires, signature = value.split(".")
-        payload = f"{marker}.{expires}"
+        payload, signature = value.rsplit(".", 1)
+        marker, expires, *_ = payload.split(".")
         expected = hmac.new(
             settings.session_secret_value.encode(), payload.encode(), hashlib.sha256
         ).hexdigest()
@@ -59,7 +61,7 @@ def valid_guest_session(value: str, settings: Settings) -> bool:
 
 
 def guest_request_allowed(path: str, method: str) -> bool:
-    if path in {"/logout", "/api/auth/logout"} and method == "POST":
+    if path in {"/logout", "/api/auth/logout", GUEST_GENERATION_PATH} and method == "POST":
         return True
     return method in {"GET", "HEAD"} and path in GUEST_READ_PATHS
 

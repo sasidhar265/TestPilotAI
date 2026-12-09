@@ -37,7 +37,7 @@ class WorkflowKnowledgeAgent:
             "profile": self.profile,
             "policy": policy_fingerprint(self.settings),
             "standards": standards("feature"),
-            "rules": [rule.model_dump() for rule in load_business_rules()],
+            "rules": [rule.model_dump() for rule in load_business_rules(self.settings)],
         }
         return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 

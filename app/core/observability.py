@@ -481,7 +481,7 @@ class OrganizationHttpMiddleware:
                 await self._reject(
                     send,
                     403,
-                    "Guest access is view-only for Quality workspace and Progress & execution",
+                    "This operation requires sign-in.",
                     request_id,
                 )
                 request_id_context.reset(token)

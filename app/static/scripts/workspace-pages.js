@@ -9,22 +9,32 @@
     "/auto-finance-guide": "UK finance guide",
     "/usage": "AI usage",
   };
-  const views = Object.fromEntries(window.workflowStages.map(stage => [stage.view, stage.title]));
-  // Keep generation context controls beside the requirements they govern.
-  document.querySelector(".panel.composer").append(document.querySelector(".finance-context-settings"));
+  const views = Object.fromEntries(window.workflowStages.map(stage => [stage.view, stage]));
+  const financeContext = document.querySelector(".finance-context-settings");
+  const brdContext = document.getElementById("brd-validation-stage-context");
+  brdContext.append(financeContext);
+  brdContext.hidden = false;
   const stageNavigation = document.createElement("section");
   stageNavigation.className = "workflow-navigation";
   stageNavigation.setAttribute("aria-label", "Quality workflow navigation");
   stageNavigation.append(document.querySelector(".stage-navigation-heading"), document.querySelector(".stage-tabs"));
+  const activity = document.querySelector(".agent-workflow-sidebar");
+  const activityHome = activity.parentElement;
+  const brdPanel = document.getElementById("stage-panel-7");
   function showPage(focus = false) {
     if (location.pathname === "/products") history.replaceState(null, "", "/auto-finance-guide?section=products");
-    if (location.pathname === "/" && new URLSearchParams(location.search).get("view") === "ba-agent") history.replaceState(null, "", "/?view=requirements");
+    if (location.pathname === "/" && new URLSearchParams(location.search).get("view") === "ba-agent") history.replaceState(null, "", "/?view=brd-validation");
     if (document.body.dataset.guest === "true" && location.pathname !== "/") history.replaceState(null, "", "/");
     const path = location.pathname;
     document.body.dataset.workspacePath = path;
     const requested = new URLSearchParams(location.search).get("view") || "requirements";
-    const view = path === "/products" ? "products" : (requested in views ? requested : "requirements");
+    const view = Object.hasOwn(views, requested) ? requested : "requirements";
     document.body.dataset.qualityView = view;
+    if (view === "brd-validation" && activity.parentElement !== brdPanel) {
+      brdPanel.append(activity);
+    } else if (view !== "brd-validation" && activity.parentElement !== activityHome) {
+      activityHome.append(activity);
+    }
     const pagePath = path === "/products" ? "/" : path === "/" && view === "automation" ? `/${view}` : path;
     document.querySelectorAll("[data-workspace-page]").forEach((page) => { page.hidden = page.dataset.workspacePage !== pagePath; });
     if (path === "/auto-finance-guide") {
@@ -69,11 +79,12 @@
       parent.classList.toggle("active", active);
       if (active) { children.hidden = false; parent.setAttribute("aria-expanded", "true"); }
     });
-    const title = path === "/" ? views[view] : titles[path];
+    const title = path === "/" ? window.workflowStageTitle(views[view]) : titles[path];
     const heading = document.querySelector(".topbar h1");
     heading.textContent = title;
     document.title = `${title} — Auto Finance Quality`;
     document.querySelector(".topbar .eyebrow").textContent = path === "/" ? `Quality workspace / ${title}` : `${["/products", "/auto-finance-guide"].includes(path) ? "Auto finance" : "Workspace"} / ${title}`;
+    window.renderAgentWorkflow?.();
     window.dispatchEvent(new CustomEvent("workspace-page-changed", { detail: { path, view } }));
     if (focus) {
       if (path === "/auto-finance-guide") document.getElementById("auto-finance-guide-frame").focus();
@@ -102,7 +113,11 @@
   const syncAutomation = () => {
     const generated = window.generatedWebsiteFramework;
     const available = !document.getElementById("results").classList.contains("hidden");
-    document.getElementById("automation-workspace-status").textContent = generated
+    const scriptsOnly = document.body.dataset.role === "non_functional_tester";
+    document.getElementById("automation-workspace-status").textContent = scriptsOnly
+      ? available ? "Review the selected cases before building performance or database scripts."
+        : "Create performance or database test cases to build a script pack."
+      : generated
       ? `Generated pack for ${generated.target_url || "the supplied website"}. Settings are locked to its generated configuration. Execution: not run.`
       : window.generatedSuitePack ? "Generated automation pack ready. Settings match the generated files and are locked."
       : available ? `Active suite: ${document.getElementById("feature").textContent}. Review the selected test cases before building or downloading scripts.`
@@ -132,6 +147,7 @@
   const observer = new MutationObserver(syncAutomation);
   observer.observe(document.getElementById("results"), { attributes: true, subtree: true, attributeFilter: ["disabled", "aria-disabled", "class"] });
   window.addEventListener("workspace-suite-rendered", syncAutomation);
+  window.addEventListener("workspace-role-ready", syncAutomation);
   syncAutomation();
   showPage();
 })();
