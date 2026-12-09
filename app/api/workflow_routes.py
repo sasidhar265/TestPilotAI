@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import ValidationError
 
@@ -25,6 +25,7 @@ from app.agents.workflow_agent import (
 )
 from app.api.automation_routes import run_configured_bdd
 from app.api.dependencies import get_multi_agent_pipeline
+from app.core.auth import GUEST_COOKIE, guest_session_expiry
 from app.core.config import Settings, get_settings
 from app.core.observability import (
     generation_cancellations,
@@ -45,6 +46,14 @@ from app.schemas.workflow_models import (
     TestPlanResult,
 )
 from app.services.document_ingestion import DocumentIngestionError, DocumentIngestionService
+from app.services.guest_generation import (
+    GUEST_FILE_TYPES,
+    GUEST_UPLOAD_BYTES,
+    GuestGenerationResult,
+    GuestQuotaExceeded,
+    generate_guest_preview,
+    guest_generation_budget,
+)
 from app.services.knowledge_context import KnowledgePreviewRequest, knowledge_context
 from app.services.pdf_exporter import brd_draft_to_pdf
 from app.services.uploaded_brd import issue_brd_receipt
@@ -64,6 +73,34 @@ class ExecutionPlanRequest(SuiteRequest):
 
 Config = Annotated[Settings, Depends(get_settings)]
 Pipeline = Annotated[MultiAgentTestPipeline, Depends(get_multi_agent_pipeline)]
+
+
+@router.post("/guest-generation", include_in_schema=False)
+async def guest_generation(
+    request: Request, file: UploadFile, settings: Config, response: Response
+) -> GuestGenerationResult:
+    session = request.cookies.get(GUEST_COOKIE, "")
+    expires = guest_session_expiry(session, settings)
+    if expires is None:
+        raise HTTPException(403, "Start a guest session to use this preview.")
+    filename = file.filename or ""
+    if Path(filename).suffix.casefold() not in GUEST_FILE_TYPES:
+        raise HTTPException(422, "Upload a PDF or Word (.docx) document.")
+    content = await file.read(GUEST_UPLOAD_BYTES + 1)
+    if not content or len(content) > GUEST_UPLOAD_BYTES:
+        raise HTTPException(422, "Upload a non-empty document no larger than 5 MB.")
+    try:
+        guest_generation_budget.reserve(session, expires)
+        async with asyncio.timeout(90):
+            result = await generate_guest_preview(filename, content, settings)
+    except GuestQuotaExceeded as error:
+        raise HTTPException(429, str(error)) from error
+    except DocumentIngestionError as error:
+        raise HTTPException(422, "Could not read requirements from this document.") from error
+    except (CopilotGenerationError, ValueError, OSError) as error:
+        raise HTTPException(503, "Guest generation could not be completed.") from error
+    response.headers["Cache-Control"] = "no-store"
+    return result
 
 
 @router.post("/intent", response_model=PromptIntent)

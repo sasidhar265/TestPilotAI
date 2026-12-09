@@ -350,12 +350,11 @@ For an existing Render service, deploy this code, set that variable in **Environ
 and choose **Save and deploy**. Keep `APP_PASSWORD`, `SESSION_SECRET`, and `API_AUTH_TOKEN`
 configured. Normal sign-in remains available and gives the account its usual access.
 
-Guests must select the button to receive a signed HttpOnly guest cookie. They can only view
-**Quality workspace** and **Progress & execution**. A banner explains this limitation;
-other navigation is hidden, and the server rejects other pages, APIs, and write operations.
-Guests cannot generate tests, run executions, change data, or administer accounts. They can
-browse execution history and download its reports. Guest access does not grant an administrator
-identity. Signing out clears the guest cookie; signing in replaces guest access with the account.
+Guests select the button to receive a signed HttpOnly guest cookie and open Requirements,
+Stories, and Test cases. Each session can submit one PDF or Word document up to 5 MB and
+generate up to five stories and ten linked manual test cases using GitHub Copilot. Results
+are displayed in the guest browser tab. Saved workspace data, automation, execution history,
+reports, and administration require sign-in. Signing out clears the guest cookie.
 
 The absolute deadline is checked on every request, including existing guest sessions; restarting
 the service does not extend it. Open guest tabs return to sign-in at expiry. Remove or empty the

@@ -624,6 +624,7 @@ function mergeSuites(first, expanded) {
   };
 }
 function syncGenerateAvailability() {
+  if (document.body.dataset.guest === "true") return;
   if (typeof syncReviewControls === "function") syncReviewControls();
   const hasInput = Boolean(attachedFile || $("description").value.trim()),
     modelUnavailable = ["checking", "blocked"].includes($("llm-model").dataset.access);
@@ -942,7 +943,12 @@ function showFile(file) {
       : `${(file.size / 1048576).toFixed(1)} MB`;
   $("source-state").textContent = "";
   $("description").closest(".textarea-wrap").classList.add("has-attachment");
-  $("status").textContent = `${file.name} attached. Choose an AI provider before starting a review or running a task.`;
+  if (document.body.dataset.guest === "true") {
+    $("description").setAttribute("placeholder", "Select Run task to generate your guest preview.");
+    window.dispatchEvent(new CustomEvent("guest-requirement-file", {detail: file}));
+  } else {
+    $("status").textContent = `${file.name} attached. Choose an AI provider before starting a review or running a task.`;
+  }
   syncGenerateAvailability();
   setSourceMenu(false);
 }
@@ -953,6 +959,9 @@ function clearFile() {
   $("file-preview").classList.add("hidden");
   $("source-state").textContent = "";
   $("description").closest(".textarea-wrap").classList.remove("has-attachment");
+  if (document.body.dataset.guest === "true") {
+    window.dispatchEvent(new CustomEvent("guest-requirement-file", {detail: null}));
+  }
   syncGenerateAvailability();
 }
 const businessRulesPlaceholder = $("business-rules").getAttribute("placeholder") || "";

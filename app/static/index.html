@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="/static/styles/page-alignment.css?v=20260923" />
     <link rel="stylesheet" href="/static/styles/workflow-results.css?v=20260927" />
     <link rel="stylesheet" href="/static/styles/copyright.css?v=20260923" />
-    <link rel="stylesheet" href="/static/styles/guest.css?v=20260927-privacy" />
+    <link rel="stylesheet" href="/static/styles/guest.css?v=guest-solution-overview" />
     <link rel="stylesheet" href="/static/styles/finance-tools.css?v=20261009" />
     <link rel="stylesheet" href="/static/styles/workflow-navigation.css?v=20261129-compact-tabs" />
     <link rel="stylesheet" href="/static/styles/typography.css?v=20261009-type-scale" />
@@ -133,9 +133,9 @@
 
       <main class="workspace">
         <aside class="guest-banner" role="status">
-          <strong>Guest access · View only</strong>
+          <strong>Guest access · Limited preview</strong>
           <span
-            >You can preview the Quality workspace. Sign in to access workspace data, execution
+            >Generate a limited preview from your own requirements. Sign in to access saved workspace data, execution
             history and reports.</span
           >
           <a href="/login">Sign in</a>
@@ -629,6 +629,9 @@
               aria-labelledby="stage-tab-2"
               hidden
             >
+              <section class="guest-generation" id="guest-stories" aria-label="Guest stories" hidden>
+                <p>Upload a requirements document to generate stories.</p>
+              </section>
               <div class="stage-heading">
                 <div>
                   <span class="section-kicker">Senior business analyst · Story design</span>
@@ -827,6 +830,9 @@
               aria-labelledby="stage-tab-4"
               hidden
             >
+              <section class="guest-generation" id="guest-cases" aria-label="Guest test cases" hidden>
+                <p>Upload a requirements document to generate manual test cases.</p>
+              </section>
               <div class="stage-heading">
                 <div>
                   <span class="section-kicker">Senior test analyst · Test design</span>
@@ -1109,6 +1115,16 @@
             </section>
 
             <div class="agent-workflow-sidebar">
+              <section class="agent-route-card guest-generation" aria-labelledby="guest-solution-title">
+                <h2 id="guest-solution-title">About TestPilotAI</h2>
+                <p>TestPilotAI helps quality teams turn requirements into traceable test coverage and release evidence.</p>
+                <ul class="agent-route-actions">
+                  <li><strong>Requirements and stories</strong><small>Review business requirements and draft user stories with acceptance criteria.</small></li>
+                  <li><strong>Test planning and design</strong><small>Define scope, risks, and exit criteria. Create scenarios and test cases linked to the requirements.</small></li>
+                  <li><strong>Automation and execution</strong><small>Build automation packs, run configured tests, and review results and completion reports.</small></li>
+                </ul>
+                <p>In this guest preview, attach a PDF or Word document and select <strong>Run task</strong> to generate up to 5 stories and 10 manual test cases. Sign in to access the rest of the workflow.</p>
+              </section>
               <section class="agent-route-card" aria-labelledby="agent-workflow-title">
                 <div class="agent-route-heading">
                   <h2 id="agent-workflow-title">Your agent workflow</h2>
@@ -2349,13 +2365,13 @@
     <script src="/static/scripts/active-domain.js?v=20261129-requirements-shell" defer></script>
     <script src="/static/scripts/workflow-stages.js?v=role-workflows" defer></script>
     <script src="/static/scripts/operation-progress.js?v=20261013-indeterminate" defer></script>
-    <script src="/static/scripts/guest.js?v=20260927-privacy" defer></script>
+    <script src="/static/scripts/guest.js?v=guest-requirements-layout" defer></script>
     <script src="/static/scripts/workspace-pages.js?v=brd-review-layout" defer></script>
     <script src="/static/scripts/navigation.js?v=20261115-system-knowledge" defer></script>
     <script src="/static/scripts/theme.js?v=20261128-settings-theme" defer></script>
     <script src="/static/scripts/help-chat.js?v=progress-clearance" defer></script>
     <script src="/static/scripts/auth.js?v=20261126-signout" defer></script>
-    <script src="/static/scripts/index.js?v=workflow-coverage-repair" defer></script>
+    <script src="/static/scripts/index.js?v=guest-requirements-layout" defer></script>
     <script src="/static/scripts/suite-review.js?v=20261013-popup-overview" defer></script>
     <script src="/static/scripts/usage-dashboard.js?v=20261009-automation-alignment-20260919" defer></script>
     <script src="/static/scripts/execution-failures.js?v=20260922" defer></script>
@@ -2372,7 +2388,7 @@
     <script src="/static/scripts/project-dashboard.js?v=20261013-approved-history-v2" defer></script>
     <script src="/static/scripts/finance-selection.js?v=20261129-domain-neutral" defer></script>
     <script src="/static/scripts/workflow-navigation.js?v=20261013-sidebar-only" defer></script>
-    <script src="/static/scripts/role-access.js?v=role-workflows" defer></script>
+    <script src="/static/scripts/role-access.js?v=guest-test-cases" defer></script>
     <script src="/static/scripts/appearance.js?v=20261110-branding-init" defer></script>
   </body>
 </html>

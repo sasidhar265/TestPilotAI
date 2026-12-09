@@ -1,14 +1,19 @@
 /* Server-issued capabilities govern visible actions; APIs enforce the same permissions. */
 (() => {
   let access = null;
+  const guestViews = new Set(["requirements", "stories", "test-cases"]);
   const unrestricted = {generation_targets: ["manual", "automation", "non_functional", "both"], business_analysis: true, stories: true, scenarios: true, test_cases: true, automation: true, automation_workspace: true, test_completion: true, non_functional: true, admin: true};
   const restrict = (element, allowed) => {
     if (element) element.toggleAttribute("data-role-hidden", !allowed);
   };
   const canNavigate = (url) => {
-    if (!access) return true;
     const target = new URL(url, location.origin);
     const view = target.searchParams.get("view");
+    if (document.body.dataset.guest === "true") {
+      return target.origin !== location.origin || target.pathname === "/login" ||
+        (target.pathname === "/" && guestViews.has(view || "requirements"));
+    }
+    if (!access) return true;
     if (target.pathname === "/admin/users") return access.admin;
     const stage = window.workflowStages.find(stage => stage.view === view);
     if (target.pathname === "/" && stage && !["requirements", "stories"].includes(view)) return access[stage.permission];

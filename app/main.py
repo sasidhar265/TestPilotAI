@@ -3,7 +3,7 @@ import io
 import logging
 import os
 import zipfile
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from typing import TypedDict
 
@@ -328,9 +328,14 @@ async def login_page(request: Request) -> Response:
         html = LOGIN.read_text().replace('id="guest-entry" hidden', 'id="guest-entry"')
         deadline = settings_at_startup.temporary_guest_access_until
         assert deadline is not None
+        if deadline.time() == time.min:
+            last_day = deadline.date() - timedelta(days=1)
+            expiry = f"Guest access is open through {last_day.day} {last_day:%B %Y}."
+        else:
+            expiry = f"Guest access ends on {deadline.day} {deadline:%B %Y at %H:%M %z}."
         html = html.replace(
             "Guest access is available for a limited time.",
-            f"Available until {deadline.strftime('%d %B %Y at %H:%M %z')}.",
+            expiry,
         )
         return Response(html, media_type="text/html", headers=HTML_HEADERS)
     return FileResponse(LOGIN, headers=HTML_HEADERS)
