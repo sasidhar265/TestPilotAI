@@ -558,7 +558,7 @@ def test_brand_geometry_stays_consistent_across_workspace_pages(live_page, width
     output = io.BytesIO()
     Image.new("RGB", (1254, 1254), "teal").save(output, format="PNG")
     branding = Appearance(
-        title="QualiForge AI",
+        title="Auto Finance Quality",
         subtitle="Building software quality through intelligent agents",
         logo="data:image/png;base64," + base64.b64encode(output.getvalue()).decode(),
         font_size=font_size,
@@ -756,7 +756,8 @@ def test_settings_custom_domain_profile_selection(live_page):
     )
     page.goto(url + "/")
     page.wait_for_function(
-        "() => document.getElementById('workspace-domain-profile').textContent === 'Service quality domain'"
+        "() => document.getElementById('workspace-domain-profile').textContent"
+        " === 'Service quality domain'"
     )
     assert not page.locator("#finance-explore").is_visible()
     assert not page.locator(".finance-context-settings").is_visible()
@@ -1067,7 +1068,9 @@ def test_requirements_source_and_test_options_survive_navigation(live_page, widt
         {"name": "context.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 fixture"}
     )
     page.wait_for_url(url + "/?view=brd-validation")
-    page.wait_for_function("() => document.getElementById('ba-status').textContent.includes('Fixture document')")
+    page.wait_for_function(
+        "() => document.getElementById('ba-status').textContent.includes('Fixture document')"
+    )
     page.get_by_role("button", name="Edit requirements").click()
     request_text = "Use the supplied application requirements and acceptance criteria for testing."
     page.locator("#description").fill(request_text)
@@ -1125,7 +1128,9 @@ def test_requirements_jira_import_and_story_generation(live_page):
     assert received == []
     page.get_by_role("tab", name="Stories").click()
     page.locator("#stage-stories").click()
-    page.wait_for_function("() => document.getElementById('story-cards').textContent.includes('ST-001')")
+    page.wait_for_function(
+        "() => document.getElementById('story-cards').textContent.includes('ST-001')"
+    )
     assert len(received) == 1
     assert received[0]["llm_model"] == "codex"
     assert received[0]["generation_target"] == "automation"

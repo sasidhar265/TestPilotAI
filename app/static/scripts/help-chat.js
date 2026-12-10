@@ -72,7 +72,7 @@
       <h2 id="help-chat-title">Help chatbot</h2>
       <form method="dialog"><button type="submit" autofocus aria-label="Close help chatbot">Close</button></form>
     </header>
-    <p>Choose a preset question about using TestPilotAI.</p>
+    <p>Choose a preset question about using Auto Finance Quality.</p>
     <div class="help-chat-exchange" aria-live="polite" aria-atomic="true"></div>
     <div class="help-chat-questions" role="group" aria-label="Preset questions"></div>
   `;
