@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.core.config import Settings
+from app.utils.child_environment import child_environment
 
 
 def report_directory(settings: Settings) -> Path:
@@ -86,6 +87,7 @@ async def generate_report(
             "--clean",
             "--output",
             str(output),
+            env=child_environment("JAVA_HOME"),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
             start_new_session=os.name == "posix",

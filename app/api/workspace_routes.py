@@ -229,9 +229,15 @@ async def pack(
             {"language": result.language, "files": len(result.files), "installed": installed},
         )
         finished = True
-        result.notes.append(
-            f"Updated configured automation project with {len(installed)} generated files."
-        )
+        if installed:
+            result.notes.append(
+                f"Updated configured automation project with {len(installed)} generated files."
+            )
+        elif settings.is_production and result.language == "csharp":
+            result.notes.append(
+                "Download this pack for reviewed execution in an isolated CI job. "
+                "Production repository checks use prebuilt tests only."
+            )
         publish_lifecycle_event(
             "Automation pack", "pack_generation", "success", "Pack assembly complete"
         )
@@ -267,6 +273,8 @@ def install_pack_files(artifact: LanguageArtifact, settings: Settings) -> list[s
         return []
     safe_files(artifact)
     validate_layout(artifact.files)
+    if settings.is_production:
+        return []
     project = Path(settings.automation_project_path).resolve()
     root = Path.cwd().resolve()
     if project.suffix != ".csproj" or not project.is_file() or root not in project.parents:

@@ -1,3 +1,4 @@
+@production-smoke
 @api
 Feature: Quality Lifecycle Studio API
   As a quality engineer

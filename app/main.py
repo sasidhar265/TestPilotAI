@@ -53,7 +53,7 @@ from app.api.dependencies import (
     get_test_generation_service,
 )
 from app.api.finance_routes import router as finance_router
-from app.api.role_access import enforce_role_access
+from app.api.role_access import enforce_role_access, principal_role
 from app.api.stlc_routes import router as stlc_router
 from app.api.user_routes import router as user_router
 from app.api.workflow_routes import router as workflow_router
@@ -501,7 +501,11 @@ async def company_document(document_id: str) -> CompanyDocument:
 
 
 @app.get("/api/health")
-async def health(settings: Settings = Depends(get_settings)) -> dict[str, bool | str | int]:
+async def health(
+    request: Request, settings: Settings = Depends(get_settings)
+) -> dict[str, bool | str | int]:
+    if not settings.direct_workspace_access and principal_role(request, settings) is None:
+        return {"ok": True, "execution_host": "local-fastapi-uvicorn"}
     memory = OrganizationalMemory(
         settings.organizational_memory_path,
         enabled=settings.organizational_memory_enabled,

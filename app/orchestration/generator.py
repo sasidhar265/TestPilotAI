@@ -34,6 +34,7 @@ from app.schemas.models import (
     TestSuite,
 )
 from app.services.usage import codex_output, record_provider_usage
+from app.utils.child_environment import provider_environment
 from app.utils.subprocess_cleanup import stop_process_tree
 
 logger = logging.getLogger(__name__)
@@ -423,6 +424,7 @@ class CodexGenerator:
                 process = await asyncio.create_subprocess_exec(
                     *command,
                     cwd=directory,
+                    env=provider_environment("CODEX_HOME", "CODEX_API_KEY", "OPENAI_API_KEY"),
                     start_new_session=os.name == "posix",
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE,

@@ -58,7 +58,8 @@ async def _run_automation(
     final_summary = "Automation execution ended unexpectedly; inspect server logs."
     try:
         report = await AutomationExecutionAgent(settings).run(request)
-        report = report.model_copy(update={"execution_scope": scope})
+        execution_scope = "production-smoke" if settings.is_production else scope
+        report = report.model_copy(update={"execution_scope": execution_scope})
         final_status = report.status
         final_details = report.model_dump()
         final_summary = (

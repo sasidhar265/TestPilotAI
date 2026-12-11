@@ -10,6 +10,7 @@ import httpx
 
 from app.core.config import Settings
 from app.core.model_policy import CODEX_MODEL, COPILOT_MODEL, COPILOT_ROUTES
+from app.utils.child_environment import provider_environment
 
 # Providers that recently reported a hard quota/usage limit. Access probes can validate
 # credentials and model policy, but they cannot reliably predict provider generation quota.
@@ -222,6 +223,7 @@ async def _inspect_codex(settings: Settings) -> dict[str, Any]:
             executable,
             "login",
             "status",
+            env=provider_environment("CODEX_HOME", "CODEX_API_KEY", "OPENAI_API_KEY"),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -274,6 +276,7 @@ async def _inspect_copilot_inventory(settings: Settings) -> list[dict[str, Any]]
     from copilot.generated.rpc import AccountGetQuotaRequest
 
     client_options: dict[str, Any] = {
+        "env": provider_environment("GH_CONFIG_DIR"),
         "working_directory": str(settings.copilot_working_directory),
         "use_logged_in_user": not bool(settings.copilot_github_token),
         "mode": "copilot-cli",

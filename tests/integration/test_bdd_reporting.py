@@ -111,6 +111,8 @@ async def test_allure_single_html_and_redacted_native_results(tmp_path, monkeypa
 
     async def spawn(*command, **kwargs):
         captured["command"] = command
+        assert "API_AUTH_TOKEN" not in kwargs["env"]
+        assert "APP_PASSWORD" not in kwargs["env"]
         sanitized = Path(command[2])
         data = (sanitized / "test-result.json").read_text()
         assert "secret-value" not in data

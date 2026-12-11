@@ -1,3 +1,4 @@
+@production-smoke
 @security
 Feature: Quality Lifecycle Studio security controls
   As a security-conscious QA engineer

@@ -411,13 +411,14 @@ class OrganizationHttpMiddleware:
         session = cookie.get(SESSION_COOKIE)
         if session is not None and valid_session(session.value, self.settings):
             return True
-        supplied = headers.get(b"authorization", b"").decode("ascii", "ignore")
-        scheme, separator, token = supplied.partition(" ")
+        supplied = headers.get(b"authorization", b"")
+        scheme, separator, token = supplied.partition(b" ")
         if (
             expected
             and separator
-            and scheme.casefold() == "bearer"
-            and hmac.compare_digest(token, expected)
+            and scheme.lower() == b"bearer"
+            and token.isascii()
+            and hmac.compare_digest(token, expected.encode())
         ):
             return True
         guest = cookie.get(GUEST_COOKIE)
@@ -556,6 +557,13 @@ class OrganizationHttpMiddleware:
             if message["type"] == "http.response.start":
                 status_code = message["status"]
                 response_headers = list(message.get("headers", []))
+                if scope.get("path", "").startswith("/api/"):
+                    response_headers = [
+                        (key, value)
+                        for key, value in response_headers
+                        if key.lower() != b"cache-control"
+                    ]
+                    response_headers.append((b"cache-control", b"no-store"))
                 content_security_policy = (
                     b"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
                     b"form-action 'self'; object-src 'none'; img-src 'self' data:; "
