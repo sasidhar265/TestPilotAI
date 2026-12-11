@@ -869,16 +869,12 @@ async def generate_from_document(
         rules = parse_business_rule_lines(business_rules)
         calculation_context: dict[str, object] | None = None
         if finance_calculation:
-            from pydantic import TypeAdapter
-
-            from app.services.finance_calculations import CalculationInput
+            from app.services.finance_calculations import calculation_adapter
 
             try:
-                calculation_context = (
-                    TypeAdapter(CalculationInput)
-                    .validate_json(finance_calculation)
-                    .model_dump(mode="json")
-                )
+                calculation_context = calculation_adapter.validate_json(
+                    finance_calculation
+                ).model_dump(mode="json")
             except ValueError:
                 raise DocumentIngestionError(
                     "Invalid finance reference calculation context"

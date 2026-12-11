@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings, get_settings
 from app.main import app
 from app.services import automation_reports
+from app.services.appearance import Appearance
 from app.services.automation_reports import generate_report, report_path
 from app.services.dashboard import DashboardStore
 
@@ -269,6 +270,8 @@ def test_bdd_chart_history_download_and_run_without_suite():
         if path == "/progress" or path.startswith("/static/"):
             file = static / ("index.html" if path == "/progress" else path.removeprefix("/static/"))
             route.fulfill(body=file.read_bytes(), content_type=mimetypes.guess_type(file)[0])
+        elif path == "/api/appearance":
+            route.fulfill(json=Appearance().model_dump(mode="json"))
         elif path == "/api/automation/history":
             route.fulfill(json={"history": history, "active": [], "scope": "BDD history"})
         elif path == "/api/automation/run":

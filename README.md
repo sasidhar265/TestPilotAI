@@ -1098,14 +1098,14 @@ replace business-owner approval or the existing quality and execution gates.
 Account roles are assigned under **Admin actions → Manage users**. Permissions are checked on
 API operations as well as reflected in the UI:
 
-| Role | Available operations |
-| --- | --- |
-| Business analyst | BRD review, requirements and stories; no test scenarios, case generation or execution |
-| Functional tester | Functional API/UI cases; no automation or non-functional generation |
-| Automation tester | Automation API/UI scenarios and BDD implementation packs; no functional manual generation |
-| Non-functional tester | Performance/database cases and JMeter/SQL/Oracle script operations |
-| Test lead | All testing choices and operations; no user administration |
-| Admin | All operations, including user management |
+| Role                  | Available operations                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| Business analyst      | BRD review, requirements and stories; no test scenarios, case generation or execution     |
+| Functional tester     | Functional API/UI cases; no automation or non-functional generation                       |
+| Automation tester     | Automation API/UI scenarios and BDD implementation packs; no functional manual generation |
+| Non-functional tester | Performance/database cases and JMeter/SQL/Oracle script operations                        |
+| Test lead             | All testing choices and operations; no user administration                                |
+| Admin                 | All operations, including user management                                                 |
 
 The workflow starts with Requirements, BRD validation and Stories for every role.
 Testing roles also see Test planning, Scenarios, Test cases and Execution. Automation
@@ -1206,7 +1206,6 @@ The new API lifecycle is covered by the executable C# ReqnRoll pack documented i
 scope without making external AI calls; provider availability remains a deployment
 prerequisite for actual generation.
 
-
 ## Import, compare and configure domains
 
 In **Knowledge → Knowledge information**, **Import JSON** validates a definition or an
@@ -1254,7 +1253,6 @@ covers publishing and rollback, JSON import, version comparison, responsive layo
 agent-directory controls, appearance preview/save and domain-profile selection.
 The ordinary Python suite isolates developer authentication and data stores.
 
-
 ## Workspace navigation
 
 The sidebar starts with **Search navigation**, followed by the
@@ -1277,7 +1275,6 @@ Direct requests can specify the intended output and testing type in the prompt. 
 available while navigating the workspace. Settings remains the gear beside the
 profile button.
 
-
 **Agents** uses a four-column board: Advice (decision support),
 Builders (artifact creation), Operators (controlled workflow operations), and Custom
 agents. Search sits at the top right, with function filters underneath. Each agent
@@ -1289,7 +1286,6 @@ reference definitions. If empty, it shows **No custom agents** and **+ New**. Ne
 browser-local definitions can be created directly from the board and persist in this
 browser. Operators retain existing approval and permission controls; this grouping
 does not introduce unrestricted autonomous execution.
-
 
 ## Knowledge navigation and search
 
@@ -1313,7 +1309,6 @@ configured. Guardrails documents the existing governed workflow, not a new sched
 or chat execution engine. Existing graph, calculation and finance-guide routes remain
 available through the application and its source guides.
 
-
 **Knowledge** is now a direct sidebar destination, matching **Agents**. Its overview
 board contains Product understanding, Memory and Agent behavior columns, with nine
 linked tools, icons, search at the upper right and category filters underneath.
@@ -1321,21 +1316,20 @@ Searching this board filters tools; the Knowledge tool opens the separate source
 content search. Existing tool links remain available from the board. The sidebar
 has no Knowledge child items, and Data still opens saved outputs directly.
 
-
 ## Application skills and guardrails
 
 Open **Administration → User guide → Find agents, skills and guardrails** for links to the
 catalogues. In the sidebar, **Agents** opens the agent directory and **Knowledge** opens the
 overview board, where the **Agent behavior** column contains Skills, Prompts and Guardrails.
 
-| What to find | In the application | In the repository |
-| --- | --- | --- |
-| Agent roles and implementations | **Agents** (`/agent-information`) | [Agent instructions](.github/agents/) and [Python implementations](app/agents/) |
-| Skills | **Knowledge → Agent behavior → Skills** | [Skill files](.github/skills/) and [runtime registration](app/agents/agent_instructions.py) |
-| Prompts | **Knowledge → Agent behavior → Prompts** | [Agent instructions](.github/agents/) and [maintainer prompts](.github/prompts/) |
-| Guardrails and mandatory models | **Knowledge → Agent behavior → Guardrails** | [Guardrail files](.github/guardrails/) and [model policy](.github/agents/model-policy.md) |
+| What to find                            | In the application                                     | In the repository                                                                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent roles and implementations         | **Agents** (`/agent-information`)                      | [Agent instructions](.github/agents/) and [Python implementations](app/agents/)                                                                                      |
+| Skills                                  | **Knowledge → Agent behavior → Skills**                | [Skill files](.github/skills/) and [runtime registration](app/agents/agent_instructions.py)                                                                          |
+| Prompts                                 | **Knowledge → Agent behavior → Prompts**               | [Agent instructions](.github/agents/) and [maintainer prompts](.github/prompts/)                                                                                     |
+| Guardrails and mandatory models         | **Knowledge → Agent behavior → Guardrails**            | [Guardrail files](.github/guardrails/) and [model policy](.github/agents/model-policy.md)                                                                            |
 | Domain profiles and published knowledge | **Settings → Domain profile** and **Manage knowledge** | [Built-in profiles](.github/agent-profiles/) and [shared standards and baselines](workspace/). User-managed definitions and revisions are stored by the application. |
-| Workflow and enforcement code | **Knowledge → Product understanding → Code map** | [Orchestration](app/orchestration/), [role checks](app/api/role_access.py), and [automation generators](automation/generators/) |
+| Workflow and enforcement code           | **Knowledge → Product understanding → Code map**       | [Orchestration](app/orchestration/), [role checks](app/api/role_access.py), and [automation generators](automation/generators/)                                      |
 
 Six skill files in `.github/skills/` cover requirements analysis, reviewed test design, BDD
 packs, execution evidence, knowledge maintenance and workspace customization. The last skill is
@@ -1353,7 +1347,6 @@ while existing feedback identity stays separate. These are prompt instructions b
 application's existing validators and authorization checks, not a new policy interpreter or
 an autonomous execution service. See `.github/agents/README.md` for ownership and conventions.
 
-
 ### Understanding AI usage and value
 
 Open **Application usage** (`/usage`) for shared workspace token totals by provider/model,
@@ -1369,7 +1362,6 @@ It reports estimated hours saved, net value and cost per accepted case. Inputs r
 page and reset on period changes. Include relevant subscription costs and unpriced API calls
 in allocated spend. These are explicit planning assumptions, not measured savings or billed
 charges; generated case counts include revisions and do not establish accepted output.
-
 
 ### System knowledge graph
 

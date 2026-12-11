@@ -111,7 +111,10 @@
       for (const banner of progressBanners) {
         if (banner.hidden || banner.dataset.compact !== "true" || !banner.getClientRects().length)
           continue;
-        clearance = Math.max(clearance, window.innerHeight - banner.getBoundingClientRect().top + 12);
+        clearance = Math.max(
+          clearance,
+          window.innerHeight - banner.getBoundingClientRect().top + 12,
+        );
       }
       document.documentElement.style.setProperty("--help-chat-banner-clearance", `${clearance}px`);
     };
@@ -119,7 +122,7 @@
     const visibilityObserver = new MutationObserver(positionAboveProgress);
     for (const banner of progressBanners) {
       resizeObserver.observe(banner);
-      visibilityObserver.observe(banner, {attributeFilter: ["hidden", "data-compact"]});
+      visibilityObserver.observe(banner, { attributeFilter: ["hidden", "data-compact"] });
     }
     window.addEventListener("resize", positionAboveProgress);
     positionAboveProgress();

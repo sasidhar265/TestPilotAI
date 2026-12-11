@@ -7,6 +7,8 @@ from urllib.parse import urlparse
 
 import pytest
 
+from app.services.appearance import Appearance
+
 
 @pytest.mark.skipif(os.environ.get("RUN_BROWSER_TESTS") != "1", reason="Opt-in browser check")
 @pytest.mark.parametrize("mode", ["manual", "automation"])
@@ -57,6 +59,8 @@ def test_review_regeneration_preserves_source_and_handles_failure_and_cancel(mod
         if path == "/" or path.startswith("/static/"):
             file = static / (path.removeprefix("/static/") if path != "/" else "index.html")
             route.fulfill(body=file.read_bytes(), content_type=mimetypes.guess_type(file)[0])
+        elif path == "/api/appearance":
+            route.fulfill(json=Appearance().model_dump(mode="json"))
         elif path == "/api/auth/profile":
             from app.core.roles import capabilities
 
@@ -93,16 +97,14 @@ def test_review_regeneration_preserves_source_and_handles_failure_and_cancel(mod
         page.route("**/*", route_request)
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto("http://localhost/")
+        # The reviewed suite carries its own source, independent of the editor draft.
+        page.locator("#description").fill("A different draft from the reviewed requirements")
         page.evaluate(
             """data => {
             reviewSourceRequest = data.source; validationReport = data.validation;
             render(data.suite);
         }""",
             {"source": source, "suite": suite, "validation": validation},
-        )
-        page.locator("#stage-tab-1").click()
-        page.locator("#description").fill(
-            "Changed input must not replace the reviewed requirements"
         )
         page.locator("#stage-tab-4").click()
         playwright.expect(page.locator("#case-review-panel-0")).to_be_hidden()
@@ -171,5 +173,8 @@ def test_review_regeneration_preserves_source_and_handles_failure_and_cancel(mod
         assert page.evaluate("suite.test_cases[0].title") == "Invalid password is rejected"
         page.wait_for_function("activeGeneration === null")
         assert page.evaluate("generationOperation.status") == "Cancelled"
+        page.locator("#stage-tab-1").click()
+        page.locator("#description").fill("New requirements invalidate the previous review")
+        assert page.evaluate("suite === null && reviewSourceRequest === null")
         assert not errors, errors
         browser.close()

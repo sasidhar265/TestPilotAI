@@ -756,7 +756,7 @@ def test_settings_custom_domain_profile_selection(live_page):
     )
     page.goto(url + "/")
     page.wait_for_function(
-        "() => document.getElementById('workspace-domain-profile').textContent"
+        "() => document.querySelector('[data-active-domain]').textContent"
         " === 'Service quality domain'"
     )
     assert not page.locator("#finance-explore").is_visible()
@@ -905,8 +905,8 @@ def test_knowledge_categories_and_source_views(live_page, width):
         "Memory",
         "Agent behavior",
     ]
-    assert board.locator(".knowledge-tool-card").count() == 9
-    assert board.locator(".knowledge-tool-card .knowledge-tool-icon").count() == 9
+    assert board.locator(".knowledge-tool-card").count() == 11
+    assert board.locator(".knowledge-tool-card .knowledge-tool-icon").count() == 11
     sidebar = page.locator("#knowledge-navigation")
     assert sidebar.locator(".nav-parent, .nav-children").count() == 0
     assert sidebar.locator("a").count() == 1
@@ -927,7 +927,7 @@ def test_knowledge_categories_and_source_views(live_page, width):
     assert board.get_by_role("link", name="Skills", exact=True).is_visible()
     page.locator("#knowledge-board-search").press("Escape")
     page.get_by_role("button", name="All tools", exact=True).click()
-    assert board.locator(".knowledge-tool-card").count() == 9
+    assert board.locator(".knowledge-tool-card").count() == 11
     board.get_by_role("link", name="Services", exact=True).click()
     page.wait_for_url(url + "/documentation#knowledge-services")
     assert page.locator("#knowledge-services").is_visible()
@@ -1061,12 +1061,18 @@ def test_requirements_source_and_test_options_survive_navigation(live_page, widt
     page.locator("#add-requirement-source").click()
     with page.expect_file_chooser() as picker:
         page.locator("#upload-zone").click()
-    page.route("**/api/workflow/requirements/document", lambda route: route.fulfill(
-        status=422, json={"detail": "Fixture document cannot be read."},
-    ))
+    page.route(
+        "**/api/workflow/requirements/document",
+        lambda route: route.fulfill(
+            status=422,
+            json={"detail": "Fixture document cannot be read."},
+        ),
+    )
     picker.value.set_files(
         {"name": "context.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 fixture"}
     )
+    assert generation_requests == []
+    page.locator("#review-brd-task").click()
     page.wait_for_url(url + "/?view=brd-validation")
     page.wait_for_function(
         "() => document.getElementById('ba-status').textContent.includes('Fixture document')"
@@ -1149,7 +1155,10 @@ def test_requirements_test_choice_persists_on_reload(live_page):
     page.locator("#output-target").select_option("automation")
     page.locator("#manual-testing-type").select_option("ui")
     page.wait_for_function("""() => {
-        const draft = JSON.parse(sessionStorage.getItem('quality-workspace-draft:v1:ui.admin'));
+        const key = Object.keys(sessionStorage).find(
+            name => name.startsWith('quality-workspace-draft:v1:ui.admin')
+        );
+        const draft = key && JSON.parse(sessionStorage.getItem(key));
         return draft?.controls['manual-testing-type'] === 'ui'
             && draft?.controls['output-target'] === 'automation';
     }""")
@@ -1167,11 +1176,15 @@ def test_direct_test_request_prefills_partial_test_plan(live_page):
     ready_workspace_provider(page)
     page.route(
         "**/api/workflow/intent",
-        lambda route: route.fulfill(json={
-            "workflow": "clarify", "summary": "The requested output is automated tests.",
-            "questions": ["Which testing type should this coverage use?"],
-            "generation_target": "automation", "testing_type": None,
-        }),
+        lambda route: route.fulfill(
+            json={
+                "workflow": "clarify",
+                "summary": "The requested output is automated tests.",
+                "questions": ["Which testing type should this coverage use?"],
+                "generation_target": "automation",
+                "testing_type": None,
+            }
+        ),
     )
     page.goto(url + "/")
     page.locator("#description").fill("Generate automated tests for this requirement.")
@@ -1232,7 +1245,7 @@ def test_requirements_review_failure_keeps_input_editable(live_page):
 
 
 def test_requirements_review_results_remain_scrollable(live_page):
-    from test_business_analyst import assessment
+    from tests.unit.test_business_analyst import assessment
 
     page, url = live_page
     ready_workspace_provider(page)

@@ -49,21 +49,30 @@ def test_guest_preview_hides_evidence_and_does_not_fetch_customer_data(width):
             elif path == "/api/workflow/guest-generation":
                 assert request.request.method == "POST"
                 assert "requirements.pdf" in request.request.post_data
-                request.fulfill(json={
-                    "stories": [{
-                        "id": "ST-001",
-                        "title": "Save a draft",
-                        "narrative": "A user can save a draft.",
-                        "acceptance_criteria": ["The saved draft can be reopened."],
-                    }],
-                    "test_cases": [{
-                        "story_id": "ST-001",
-                        "title": "Reopen a saved draft",
-                        "steps": [
-                            {"action": "Open the draft", "expected_result": "The draft loads"},
+                request.fulfill(
+                    json={
+                        "stories": [
+                            {
+                                "id": "ST-001",
+                                "title": "Save a draft",
+                                "narrative": "A user can save a draft.",
+                                "acceptance_criteria": ["The saved draft can be reopened."],
+                            }
                         ],
-                    }],
-                })
+                        "test_cases": [
+                            {
+                                "story_id": "ST-001",
+                                "title": "Reopen a saved draft",
+                                "steps": [
+                                    {
+                                        "action": "Open the draft",
+                                        "expected_result": "The draft loads",
+                                    },
+                                ],
+                            }
+                        ],
+                    }
+                )
             else:
                 mobile_route(request)
 

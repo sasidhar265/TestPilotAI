@@ -265,7 +265,6 @@ The current implementation was executed against an isolated full FastAPI test ap
 presentation contracts.
 The local report is `TestResults/Reports/knowledge-agents/knowledge-agents.trx`.
 
-
 `Features/DomainProfiles.feature` covers creating and activating custom profiles,
 protected built-ins, baseline/model validation, stale updates and anonymous access.
 Its matching DomainProfile bindings, HttpClient service, request builder, model,
@@ -290,7 +289,6 @@ Set `QUALITY_LIFECYCLE_BASE_URL` and `API_AUTH_TOKEN` as above. These runs exerc
 the repository API application; they do not establish results for separately generated
 customer packs or external AI providers.
 
-
 ## Direct website framework routing
 
 `Features/WebsiteFramework.feature` exercises `/api/agent/run` with the supplied CareerPilot
@@ -308,7 +306,6 @@ QUALITY_LIFECYCLE_BASE_URL=http://127.0.0.1:8001 dotnet test automation/framewor
 This verifies the application API. Generated Selenium packs must also be executed separately
 in their target environment; repository results do not establish that they pass.
 
-
 ## Prompt interpretation
 
 `Features/PromptIntent.feature` exercises the real structured AI intent endpoint using
@@ -320,8 +317,7 @@ Run with `--filter FullyQualifiedName~UnderstandTheRequestedTaskOutcome`. Mocked
 checks verify dispatch and provider propagation separately; they do not establish live
 model availability or live classification results.
 
-
-Generated website packs now expose named Pages/*Page.cs classes, shared components,
+Generated website packs now expose named Pages/\*Page.cs classes, shared components,
 category feature folders, native appearance-selection cases and NUnit category metadata.
 The live framework API scenario asserts those files and the returned suite/page manifest.
 Generated browser tests run in their own project and target environment; their TRX reports

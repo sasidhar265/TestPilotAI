@@ -23,6 +23,7 @@ from app.main import app, settings_at_startup
 from app.repositories.memory import OrganizationalMemory
 from app.schemas.models import BusinessRule, GenerateRequest
 from app.schemas.models import TestSuite as Suite
+from app.services.appearance import Appearance
 from app.services.dashboard import DashboardStore, suite_details
 from app.services.workspace_policy import load_business_rules, save_business_rules, without_tags
 
@@ -283,6 +284,10 @@ def test_browser_shared_rules_language_selection_and_dashboard(workspace, reques
         if path == "/" or path.startswith("/static/"):
             file = static / ("index.html" if path == "/" else path.removeprefix("/static/"))
             route.fulfill(body=file.read_bytes(), content_type=mimetypes.guess_type(file)[0])
+        elif path == "/api/auth/profile":
+            route.fulfill(json={"display_name": "Reviewer", "role": "admin", "is_admin": True})
+        elif path == "/api/appearance":
+            route.fulfill(json=Appearance().model_dump(mode="json"))
         elif path == "/api/workspace/rules":
             if route.request.method == "PUT":
                 rules = [BusinessRule(**r) for r in route.request.post_data_json["business_rules"]]
@@ -320,6 +325,7 @@ def test_browser_shared_rules_language_selection_and_dashboard(workspace, reques
         playwright.expect(page.locator("#business-rules")).to_have_value(
             "BR-001: Reject locked accounts"
         )
+        page.get_by_role("tab", name="BRD validation").click()
         page.locator("#rule-control summary").click()
         page.locator("#business-rules").fill("BR-002: Reject disabled accounts")
         page.locator("#save-business-rules").click()
@@ -332,15 +338,17 @@ def test_browser_shared_rules_language_selection_and_dashboard(workspace, reques
         }""",
             request_model.model_dump(mode="json"),
         )
+        playwright.expect(page.locator("#stage-tab-4")).to_have_attribute("aria-selected", "true")
+        page.locator('.primary-nav a[href="/?view=automation"]').click()
         for language in LANGUAGES:
             page.locator("#automation-language").select_option(language)
-            page.locator("#suite-view-menu summary").click()
-            page.locator("#generate-step-definitions").click()
+            page.locator('[data-suite-action="generate-step-definitions"]').click()
             playwright.expect(page.locator("#step-definitions")).to_be_visible()
             playwright.expect(page.locator("#step-definition-files strong").first).to_contain_text(
                 "." + LANGUAGES[language][2]
             )
         assert selected == list(LANGUAGES)
+        page.locator('.nav-parent[aria-controls="workspace-ai-assure"]').click()
         page.locator('.primary-nav a[href="/quality-lifecycle"]').click()
         playwright.expect(page.locator("#metrics-dashboard")).to_contain_text(
             "Requirement-to-test traceability"
@@ -352,6 +360,7 @@ def test_browser_shared_rules_language_selection_and_dashboard(workspace, reques
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.set_viewport_size({"width": 1440, "height": 1000})
+        page.locator('.nav-parent[aria-controls="workspace-delivery"]').click()
         page.locator('.primary-nav a[href="/progress"]').click()
         page.locator("#run-repository-bdd").click()
         playwright.expect(page.locator("#bdd-run-status")).to_contain_text("BDD execution passed")

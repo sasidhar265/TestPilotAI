@@ -130,4 +130,5 @@ const refreshKnowledge = () =>
   });
 
 document.getElementById("refresh-knowledge").addEventListener("click", refreshKnowledge);
-if (!document.body.dataset.knowledgeView || document.body.dataset.knowledgeView === "saved") refreshKnowledge();
+if (!document.body.dataset.knowledgeView || document.body.dataset.knowledgeView === "saved")
+  refreshKnowledge();

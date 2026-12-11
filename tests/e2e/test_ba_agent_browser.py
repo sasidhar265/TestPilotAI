@@ -333,7 +333,9 @@ def test_ba_review_upload_summary_and_source_invalidation(provider):
         assert page.locator("#ba-report img").count() == 0
         pw.expect(page.locator(".ba-domain-validation")).to_contain_text("3 relevant guide topics")
         pw.expect(page.locator(".ba-alignment-summary")).to_contain_text("66.7%")
-        pw.expect(page.locator(".ba-alignment-summary")).to_contain_text("Blocked for business review")
+        pw.expect(page.locator(".ba-alignment-summary")).to_contain_text(
+            "Blocked for business review"
+        )
         alignment_cards = page.locator(".ba-alignment-summary article")
         first, second = [card.bounding_box() for card in alignment_cards.all()]
         assert first["y"] == second["y"]

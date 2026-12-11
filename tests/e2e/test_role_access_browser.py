@@ -97,7 +97,9 @@ def test_role_choices_and_navigation(role):
             pw.expect(page.locator(".topbar h1")).to_have_text("Test scripts")
             pw.expect(page.locator("#automation-title")).to_have_text("Test scripts")
             pw.expect(page.get_by_role("button", name="Build test scripts")).to_be_visible()
-            pw.expect(page.locator('[data-suite-action="generate-step-definitions"]')).to_be_hidden()
+            pw.expect(
+                page.locator('[data-suite-action="generate-step-definitions"]')
+            ).to_be_hidden()
         if not access["test_completion"]:
             current_url = page.url
             page.evaluate("window.navigateWorkspace('/?view=test-completion')")
