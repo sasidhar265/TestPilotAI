@@ -37,6 +37,13 @@ class Appearance(BaseModel):
     font_family: Literal["system", "arial", "georgia", "verdana", "mono"] = "system"
     navigation: dict[str, NavigationLabel] = Field(default_factory=dict, max_length=60)
 
+    @field_validator("title")
+    @classmethod
+    def normalize_title(cls, value: str) -> str:
+        if value in {"AutoFinanceQuality", "TestPilot", "TestPilotAI"}:
+            return "Auto Finance Quality"
+        return value
+
     @field_validator("logo")
     @classmethod
     def validate_logo(cls, value: str) -> str:
