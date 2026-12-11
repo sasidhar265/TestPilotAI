@@ -206,7 +206,7 @@ def test_test_case_context_respects_explicit_profile(settings, definition):
         description="Review approved requirements for observable acceptance criteria."
     )
     assert definition.knowledge in system_prompt(request, settings.agent_profile, settings)
-    assert definition.knowledge not in system_prompt(request, "testpilot", settings)
+    assert definition.knowledge not in system_prompt(request, "autofinancequality", settings)
 
 
 def test_import_strips_publication_metadata_and_rejects_overrides(definition):

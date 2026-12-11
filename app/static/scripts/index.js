@@ -195,7 +195,7 @@ async function loadRuntimeStatus() {
     showRuntimeDetails(health);
     $("runtime-health").textContent = health.ok ? "● Service online" : "● Service unavailable";
     $("runtime-health").classList.toggle("live", Boolean(health.ok));
-    $("active-agent").textContent = "Auto Finance Quality Agent";
+    $("active-agent").textContent = "AutoFinanceQuality Agent";
     $("runtime-id").textContent = health.agent_runtime_id;
     $("model-name").textContent = "Automatic fallback";
     $("llm-model-detail").textContent =

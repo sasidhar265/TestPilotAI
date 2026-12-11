@@ -1,4 +1,4 @@
-# Auto Finance Quality
+# AutoFinanceQuality
 
 Automobile finance test design from quotation requirements to reviewed execution evidence.
 

@@ -7,7 +7,7 @@ Feature: Quality Lifecycle Studio workspace
   Scenario: TC-UI-001 - Display the generation form and disable Generate until requirements are entered
     Given the Quality Lifecycle Studio is available
     When I open the workspace in a browser
-    Then the page title contains "Auto Finance Quality"
+    Then the page title contains "AutoFinanceQuality"
     And the generation form is visible
     And the generation submit button is disabled until requirements are supplied
 

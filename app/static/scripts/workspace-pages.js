@@ -82,7 +82,7 @@
     const title = path === "/" ? window.workflowStageTitle(views[view]) : titles[path];
     const heading = document.querySelector(".topbar h1");
     heading.textContent = title;
-    document.title = `${title} — Auto Finance Quality`;
+    document.title = `${title} — AutoFinanceQuality`;
     document.querySelector(".topbar .eyebrow").textContent = path === "/" ? `Quality workspace / ${title}` : `${["/products", "/auto-finance-guide"].includes(path) ? "Auto finance" : "Workspace"} / ${title}`;
     window.renderAgentWorkflow?.();
     window.dispatchEvent(new CustomEvent("workspace-page-changed", { detail: { path, view } }));

@@ -444,7 +444,10 @@ class CodexGenerator:
                     _normalize_suite_payload(json.loads(json_object(content)))
                 )
         except TimeoutError as error:
-            raise CopilotGenerationError("Codex CLI generation timed out. Try again.") from error
+            raise CopilotGenerationError(
+                f"Codex CLI generation timed out after {self.settings.codex_timeout_seconds:g} "
+                "seconds. For large inputs, split the requirements into smaller batches and retry."
+            ) from error
         except (OSError, json.JSONDecodeError, ValueError) as error:
             raise CopilotGenerationError(
                 "Codex CLI did not return a valid test suite. Check the server logs."

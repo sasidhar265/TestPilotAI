@@ -14,7 +14,17 @@ from app.core.runtime_config import DEFAULT_RUNTIME_CONFIG_PATH, RuntimeConfigSo
 from app.repositories.user_secrets import DEFAULT_USER_SECRETS_ID, UserSecretsSource
 
 
+def canonical_agent_profile(profile: str) -> str:
+    """Keep existing configurations and saved selections usable after the rename."""
+    return "autofinancequality" if profile == "testpilot" else profile
+
+
 class Settings(BaseSettings):
+    @field_validator("agent_profile")
+    @classmethod
+    def normalize_agent_profile(cls, value: str) -> str:
+        return canonical_agent_profile(value)
+
     @field_validator("copilot_model", mode="before")
     @classmethod
     def enforce_copilot_model(cls, value: object) -> str:

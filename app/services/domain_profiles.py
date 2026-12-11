@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.auth import SESSION_COOKIE, session_username
-from app.core.config import Settings, get_settings
+from app.core.config import Settings, canonical_agent_profile, get_settings
 from app.services.knowledge_agents import KnowledgeAgentError
 
 DIRECTORY = Path(__file__).parents[2] / ".github/agent-profiles"
@@ -88,8 +88,11 @@ class DomainProfileStore:
                     "SELECT profile,revision FROM domain_selection WHERE id=1"
                 ).fetchone()
                 if row:
-                    return dict(row)
-        return {"profile": fallback, "revision": 0}
+                    return {
+                        "profile": canonical_agent_profile(row["profile"]),
+                        "revision": row["revision"],
+                    }
+        return {"profile": canonical_agent_profile(fallback), "revision": 0}
 
     def inventory(self) -> list[dict[str, Any]]:
         profiles = []
@@ -140,7 +143,7 @@ class DomainProfileStore:
 
         from app.agents.requirements_validation import BusinessBaseline
 
-        if (DIRECTORY / profile.id).exists():
+        if (DIRECTORY / canonical_agent_profile(profile.id)).exists():
             raise KnowledgeAgentError(
                 409, "Built-in profiles cannot be overwritten. Create a new profile ID"
             )
@@ -188,7 +191,8 @@ class DomainProfileStore:
 
     def activate(self, selection: ProfileSelection, fallback: str) -> dict[str, Any]:
         profiles = {item["id"]: item for item in self.inventory()}
-        if selection.profile not in profiles:
+        identifier = canonical_agent_profile(selection.profile)
+        if identifier not in profiles:
             raise KnowledgeAgentError(422, "Select an existing profile")
         with closing(self.connect()) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -201,7 +205,7 @@ class DomainProfileStore:
             connection.execute(
                 "INSERT INTO domain_selection VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET "
                 "profile=excluded.profile,revision=excluded.revision",
-                (selection.profile, revision + 1),
+                (identifier, revision + 1),
             )
         return self.selection(fallback)
 

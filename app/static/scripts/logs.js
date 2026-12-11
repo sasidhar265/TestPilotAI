@@ -300,7 +300,7 @@ const initialReference = new URLSearchParams(window.location.search).get("reques
 if (activityView) {
   document.querySelector(".topbar h1").textContent = "Operation activity";
   document.querySelector(".explore-banner").hidden = true;
-  document.title = "Operation activity · Auto Finance Quality";
+  document.title = "Operation activity · AutoFinanceQuality";
 }
 $("log-reference").value = initialReference;
 loadLogs(initialReference);

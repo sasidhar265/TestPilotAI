@@ -149,7 +149,7 @@ configure_logging(
 app = FastAPI(
     dependencies=[Depends(enforce_role_access)],
     lifespan=memory_lifespan,
-    title="Quality Lifecycle Studio API",
+    title="AutoFinanceQuality API",
     version="0.1.0",
     description="Governed multi-agent conversion of product requirements into validated tests.",
     docs_url=None,

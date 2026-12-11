@@ -82,7 +82,7 @@ def test_guest_preview_hides_evidence_and_does_not_fetch_customer_data(width):
         pw.expect(page.locator("#stage-cases")).to_be_disabled()
         page.get_by_role("tab", name="Requirements").click()
         pw.expect(page.get_by_role("heading", name="Describe your task")).to_be_visible()
-        overview = page.get_by_role("region", name="About Auto Finance Quality")
+        overview = page.get_by_role("region", name="About AutoFinanceQuality")
         pw.expect(overview).to_be_visible()
         pw.expect(overview).to_contain_text("Automation and execution")
         pw.expect(overview).to_contain_text("5 stories and 10 manual test cases")

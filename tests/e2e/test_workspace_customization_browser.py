@@ -428,7 +428,7 @@ def test_settings_preview_isolation_overlay_and_save(live_page, width):
     assert page.locator("html").get_attribute("data-theme") == initial_display
     page.locator("#save-personal-theme").click()
     assert page.locator("html").get_attribute("data-theme") == next_theme
-    assert page.evaluate("localStorage.getItem('quality-lifecycle-studio-theme')") == next_theme
+    assert page.evaluate("localStorage.getItem('autofinancequality-theme')") == next_theme
     page.locator(f'[data-theme-option="{initial_theme}"]').click()
     page.locator("#save-personal-theme").click()
     assert page.locator("html").get_attribute("data-theme") == initial_display

@@ -822,6 +822,11 @@
         ${check.evidence.map(item => `<blockquote><strong>${esc(item.source_id)}</strong>: ${esc(item.quote)}</blockquote>`).join("")}
         <p class="field-help">Topic: <code>${esc(check.topic_id)}</code> · Source: <code>${esc(sourceMap.get(check.topic_id)?.path || "Not reported")}</code> · Reference only</p>
       </details>`).join("")}</section>`;
+    const findingBody = (finding) => `<p>${esc(finding.reason)}</p>
+      <p><strong>Recommendation:</strong> ${esc(finding.recommendation)}</p>
+      ${finding.document_quote ? `<blockquote>${esc(finding.document_quote)}</blockquote>` : ""}
+      ${finding.evidence.map(source => `<blockquote><strong>${esc(source.source_id)}</strong>: ${esc(source.quote)}</blockquote>`).join("")}`;
+    const noFindings = "<p>No document-specific findings returned.</p>";
     $("ba-report").hidden = false;
     $("ba-report").innerHTML = `<div class="ba-outcome"><span class="section-kicker">Review outcome</span><h3>${esc(label(report.outcome))}</h3><time>${esc(new Date(report.assessed_at).toLocaleString())}</time></div>
       <h3>BRD summary</h3><p>${esc(report.summary)}</p>
@@ -829,7 +834,8 @@
       ${domainHtml}
       <div class="ba-summary-grid"><div><h3>Business objectives</h3>${list(report.objectives)}</div><div><h3>Document scope</h3>${list(report.scope)}</div></div>
       <h3>BRD review areas</h3><div class="ba-area-grid">${report.areas.map((area) => `<article><span class="chip">${esc(label(area.status))}</span><h4>${esc(label(area.area))}</h4><p>${esc(area.reason)}</p>${area.document_quote ? `<blockquote>${esc(area.document_quote)}</blockquote>` : ""}</article>`).join("")}</div>
-      <h3>Findings &amp; recommendations</h3>${report.findings.length ? report.findings.map((finding) => `<article class="ba-finding"><span class="chip">${esc(finding.severity)}</span><h4>${esc(finding.title)}</h4><p>${esc(finding.reason)}</p><p><strong>Recommendation:</strong> ${esc(finding.recommendation)}</p>${finding.document_quote ? `<blockquote>${esc(finding.document_quote)}</blockquote>` : ""}${finding.evidence.map((source) => `<blockquote><strong>${esc(source.source_id)}</strong>: ${esc(source.quote)}</blockquote>`).join("")}</article>`).join("") : "<p>No document-specific findings returned.</p>"}
+      <section class="ba-findings"><h3>Findings &amp; recommendations</h3>
+      ${report.findings.length ? report.findings.map(finding => `<article class="ba-finding"><span class="chip">${esc(finding.severity)}</span><h4>${esc(finding.title)}</h4>${findingBody(finding)}</article>`).join("") : noFindings}</section>
       <div class="ba-summary-grid"><div><h3>Questions for the business owner</h3>${list(report.open_questions)}</div><div><h3>Next steps</h3>${list(report.next_steps)}</div></div>
       <details><summary>Knowledge considered &amp; review traceability</summary>${report.knowledge_sources.map((source) => `<p><strong>${esc(source.title)}</strong> · ${esc(source.id)} · ${esc(source.version)} · ${esc(label(source.authority))} · ${esc(source.owner)}</p>`).join("")}${list(report.knowledge_limitations)}<p>Document: <code>${esc(report.document_fingerprint)}</code></p><p>Knowledge: <code>${esc(report.knowledge_fingerprint)}</code></p></details>
       <p class="field-help">BA review supports business decisions. Business approval has not been granted; regulatory compliance has not been assessed.</p>`;
@@ -838,21 +844,103 @@
       const content = $("ba-report").cloneNode(true);
       content.querySelectorAll("button").forEach(button => button.remove());
       content.querySelectorAll("details").forEach(details => { details.open = true; });
+      const severities = ["blocker", "major", "minor", "info"];
+      const severityCounts = new Map(severities.map(severity => [
+        severity, report.findings.filter(finding => finding.severity === severity).length,
+      ]));
+      const metrics = [
+        ["Blockers", blockers],
+        ["Major findings", majors],
+        ["Owner questions", report.open_questions.length],
+        ["Domain alignment", domain?.alignment_percent == null ? "Unassessed" : `${domain.alignment_percent}%`],
+      ];
+      const findings = report.findings;
+      const findingsSection = content.querySelector(".ba-findings");
+      findingsSection.id = "report-findings";
+      const filters = findings.length ? `<fieldset class="filters"><legend>Filter by severity</legend>
+        ${[["all", findings.length], ...severityCounts].filter(([, count]) => count > 0)
+          .map(([severity, count]) => `<label><input type="radio" name="severity" value="${severity}" ${severity === "all" ? "checked" : ""}><span>${severity === "all" ? "All findings" : severity} · ${count}</span></label>`).join("")}
+        </fieldset>` : "";
+      findingsSection.innerHTML = `<h3>Findings &amp; recommendations</h3>${filters}
+        ${findings.length ? `<div class="findings-list">${findings.map(finding => `
+          <details class="finding" data-severity="${esc(finding.severity)}" open>
+            <summary><span class="chip">${esc(finding.severity)}</span><h4>${esc(finding.title)}</h4></summary>
+            ${findingBody(finding)}
+          </details>`).join("")}</div>` : noFindings}`;
+      const domainSection = content.querySelector(".ba-domain-validation");
+      domainSection.id = "report-domain";
+      domainSection.before(findingsSection);
+      const questions = [...content.querySelectorAll("h3")]
+        .find(heading => heading.textContent === "Questions for the business owner");
+      questions.id = "report-decisions";
+      const traceability = [...content.querySelectorAll("summary")]
+        .find(summary => summary.textContent.startsWith("Knowledge considered"));
+      traceability.parentElement.id = "report-sources";
+      content.querySelector(".ba-outcome").remove();
+      const filterStyles = severities.map(severity =>
+        `.filters:has(input[value="${severity}"]:checked)~.findings-list .finding:not([data-severity="${severity}"]){display:none}`
+      ).join("");
       const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>BA review report</title><style>
-        *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#203247;font:15px/1.65 system-ui,sans-serif}
-        main{max-width:1080px;margin:36px auto;padding:36px;background:white;border:1px solid #dce4ed;border-radius:16px}
-        header{border-bottom:1px solid #dce4ed;padding-bottom:20px;margin-bottom:24px}h1{margin:0;font-size:30px}h3{margin:24px 0 10px}h4{margin:10px 0}
-        header p,.field-help,time{color:#596b7d;font-size:13px}.section-kicker{color:#536980;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
-        .ba-summary-grid,.ba-area-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-        article,details,.ba-domain-validation{border:1px solid #dce4ed;border-radius:10px;padding:18px;margin:14px 0;break-inside:avoid}
-        summary{font-weight:650;cursor:pointer}.chip,.ba-domain-metrics span{display:inline-block;background:#edf4fa;border-radius:6px;padding:4px 9px;font-size:12px;margin:4px 6px 4px 0}
-        blockquote{margin:14px 0;padding:12px 16px;border-left:3px solid #29828b;background:#f3f8fa;white-space:pre-wrap}
-        code{overflow-wrap:anywhere;font-size:12px}p,li{overflow-wrap:anywhere}.panel-head h3{margin-top:0}
-        @media(max-width:640px){main{margin:12px;padding:20px}.ba-summary-grid,.ba-area-grid{grid-template-columns:1fr}h1{font-size:25px}}
-        @media print{body{background:white}main{margin:0;padding:0;border:0}details>summary{list-style:none}@page{size:A4;margin:18mm}}
-        </style></head><body><main><header><h1>Business analysis review report</h1><p>BRD assessment, scoped domain checks, recommendations and source evidence.</p></header>${content.innerHTML}</main></body></html>`;
+        <title>BRD validation report</title><style>
+        :root{color-scheme:light;--ink:#15233d;--muted:#51617a;--line:#dce4ee;--surface:#fff;--accent:#3156a3}
+        *{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:var(--ink);font:15px/1.65 system-ui,sans-serif}
+        main{max-width:1200px;margin:auto;padding:36px clamp(16px,4vw,48px) 56px}
+        header{background:linear-gradient(115deg,#142548,#294778);color:#fff;border-radius:20px;padding:clamp(24px,5vw,48px)}
+        h1{margin:14px 0 18px;font-size:clamp(28px,5vw,48px);line-height:1.08;letter-spacing:-.035em}
+        h3{margin:28px 0 12px;font-size:20px;letter-spacing:-.015em}h4{margin:8px 0}
+        header p{margin:0;color:#e0e9fa}
+        .report-outcome{display:inline-block;padding:4px 12px;border-radius:99px;background:#fff0cf;color:#633d00;font-weight:650;text-transform:capitalize}
+        .report-outcome[data-outcome="blocked"]{background:#ffe2e4;color:#841e26}
+        .report-outcome[data-outcome="ready_for_business_review"]{background:#dcf9e8;color:#17513a}
+        .report-meta{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:14px}
+        .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+        .metrics div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 2px 4px #15233d08}
+        .metrics dt{color:var(--muted)}.metrics dd{margin:2px 0 0;font-size:clamp(18px,3vw,30px);font-variant-numeric:tabular-nums;font-weight:720;overflow-wrap:anywhere}
+        meter{display:block;width:100%;height:8px;accent-color:var(--accent);margin:5px 0 0}
+        nav{display:flex;flex-wrap:wrap;gap:8px 22px;margin:22px 0;padding:12px 0;border-block:1px solid var(--line)}
+        nav a{color:var(--accent);font-weight:650;text-underline-offset:3px}
+        .field-help,time{color:var(--muted);font-size:13px}header time{color:inherit}
+        .section-kicker{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+        .ba-summary-grid,.ba-area-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+        article,details,.ba-domain-validation{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:8px 0}
+        article h3,.panel-head h3{margin-top:0}
+        summary{font-weight:650;cursor:pointer}summary h4{display:inline}
+        .chip,.ba-domain-metrics span{display:inline-block;background:#eaf3f4;border-radius:6px;padding:3px 8px;font-size:12px;margin:3px 8px 3px 0}
+        [data-severity="blocker"] .chip{background:#fce6e5;color:#841e26}
+        [data-severity="major"] .chip{background:#fff0d1;color:#704900}
+        .filters{border:0;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+        .filters legend{margin-bottom:6px;font-weight:650}
+        .filters label{display:inline-flex;gap:6px;align-items:center;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
+        .filters label:has(input:checked){background:#e9efff;border-color:#96aae1;color:#233c78}
+        .filters input{accent-color:var(--accent)}.filters span,.finding .chip{text-transform:capitalize}
+        .finding{border-inline-start:4px solid #9baac0;padding:12px 16px}
+        .finding[data-severity="blocker"]{border-inline-start-color:#c04752}
+        .finding[data-severity="major"]{border-inline-start-color:#bb801b}
+        .finding summary{padding:4px 0}.finding summary:focus-visible,nav a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+        @media screen{${filterStyles}}
+        blockquote{margin:12px 0;padding:10px 14px;border-left:3px solid #899ec1;background:#f2f5fb;white-space:pre-wrap}
+        code{font-size:12px}code,p,li{overflow-wrap:anywhere}
+        @media(max-width:640px){main{padding-top:16px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ba-summary-grid,.ba-area-grid{grid-template-columns:1fr}}
+        @media print{
+          @page{size:A4;margin:15mm}
+          body,header,article,details,.ba-domain-validation{background:white;color:#111}
+          main{padding:0;max-width:none}header{padding:0;border-radius:0}header p,.report-outcome{color:#111}
+          nav,.filters{display:none}.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+          h1,h3,h4,summary{break-after:avoid}blockquote,.metrics div{break-inside:avoid}
+          details::details-content{content-visibility:visible}
+        }
+        </style></head><body><main><header>
+        <span class="report-outcome" data-outcome="${esc(report.outcome)}">${esc(label(report.outcome))}</span>
+        <h1>Business analysis review report</h1>
+        <p class="report-meta"><span>Reviewed <time datetime="${esc(report.assessed_at)}">${esc(new Date(report.assessed_at).toLocaleString())}</time></span>
+        <span>Document <code>${esc(report.document_fingerprint.slice(0, 12))}</code></span></p>
+        </header><dl class="metrics">${metrics.map(([name, value]) =>
+          `<div><dt>${name}</dt><dd>${esc(value)}</dd>${name === "Domain alignment" && domain?.alignment_percent != null
+            ? `<meter aria-label="Domain alignment" min="0" max="100" value="${esc(domain.alignment_percent)}"></meter>` : ""}</div>`
+        ).join("")}</dl>
+        <nav aria-label="Report sections"><a href="#report-findings">Findings</a><a href="#report-domain">Domain review</a><a href="#report-decisions">Owner questions</a><a href="#report-sources">Sources and traceability</a></nav>
+        ${content.innerHTML}</main></body></html>`;
       const url = URL.createObjectURL(new Blob([html], {type:"text/html;charset=utf-8"}));
       const link = document.createElement("a"); link.href = url;
       if (openInTab) { link.target = "_blank"; link.rel = "noopener"; }
