@@ -185,7 +185,12 @@
           (action !== "download-csharp-pack" && !generated.files?.length)
         : !available || original.disabled || original.getAttribute("aria-disabled") === "true";
       if (action === "generate-step-definitions")
-        button.textContent = generated ? "View bindings" : "Generate bindings";
+        button.textContent =
+          generated?.automation_tool === "Playwright"
+            ? "View runner"
+            : generated
+              ? "View bindings"
+              : "Generate bindings";
     });
     if (generated || window.generatedSuitePack) window.syncGeneratedPackSettings?.();
   };

@@ -1883,6 +1883,13 @@ window.syncGeneratedPackSettings = (metadata = null) => {
   const config = $("generated-pack-configuration");
   const active = metadata || window.generatedWebsiteFramework || window.generatedSuitePack;
   config.hidden = !active;
+  for (const option of $("automation-language").options) {
+    option.dataset.originalLabel ||= option.text;
+    option.text =
+      active?.automation_tool === "Playwright" && active.language === option.value
+        ? option.dataset.originalLabel.split(" · ")[0] + " · Playwright"
+        : option.dataset.originalLabel;
+  }
   $("automation-language").disabled = Boolean(active);
   $("automation-language").title = active
     ? "Language is fixed by the generated automation pack."
@@ -1924,19 +1931,58 @@ window.mapGeneratedSuitePack = (artifact, navigate = true) => {
 };
 window.clearWebsiteFramework = () => {
   window.generatedWebsiteFramework = null;
+  const language = $("automation-language");
+  if (language.dataset.beforePreview) {
+    language.value = language.dataset.beforePreview;
+    delete language.dataset.beforePreview;
+  }
   document.getElementById("website-framework-result")?.remove();
   if (frameworkDownloadUrl) URL.revokeObjectURL(frameworkDownloadUrl);
   frameworkDownloadUrl = null;
   window.syncGeneratedPackSettings?.();
   window.dispatchEvent(new Event("generated-pack-changed"));
 };
-window.renderWebsiteFramework = (result, navigate = true) => {
+$("playwright-pack").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = event.currentTarget.querySelector("button");
+  if (submit.disabled) return;
+  const status = $("playwright-status");
+  const language = $("playwright-language").value;
+  const url = $("playwright-url").value.trim();
+  if (!/^https?:\/\/[^\s]+$/i.test(url)) {
+    status.textContent = "Enter a public HTTP or HTTPS website URL.";
+    return;
+  }
+  submit.disabled = true;
+  status.textContent = "Inspecting public pages and building the " + language + " pack…";
+  try {
+    const response = await api("/api/agent/run", {
+      description: "Generate a Playwright automation pack using " + language + " for " + url,
+      generation_target: "automation",
+      interpret_prompt: false,
+    });
+    const result = await response.json();
+    if (result.automation_tool !== "Playwright") throw new Error("No Playwright pack returned.");
+    window.renderWebsiteFramework(result, false, true);
+    status.textContent = "";
+    $("website-framework-result").scrollIntoView({ block: "start" });
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+window.renderWebsiteFramework = (result, navigate = true, preserveSuite = false) => {
   window.clearWebsiteFramework();
-  suite = null;
-  validationReport = null;
-  reviewSourceRequest = null;
-  resetSuiteFiles();
-  $("results").classList.add("hidden");
+  if (!preserveSuite) {
+    suite = null;
+    validationReport = null;
+    reviewSourceRequest = null;
+    resetSuiteFiles();
+    $("results").classList.add("hidden");
+  }
+  if (preserveSuite)
+    $("automation-language").dataset.beforePreview = $("automation-language").value;
   window.generatedWebsiteFramework = result;
   window.syncGeneratedPackSettings();
   const panel = document.createElement("section");
@@ -2024,6 +2070,18 @@ window.renderWebsiteFramework = (result, navigate = true) => {
     copyText(preview.textContent, sourceFiles[Number(picker.value)]?.path || "Generated file");
   fileBrowser.append(copy);
   panel.append(heading, summary, pages, suites, fileBrowser, list, details, link);
+  if (preserveSuite) {
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "secondary";
+    close.textContent = "Close preview";
+    close.onclick = () => {
+      window.clearWebsiteFramework();
+      syncSuiteFileActions();
+      $("playwright-url").focus();
+    };
+    panel.append(close);
+  }
   document.getElementById("automation-workspace").append(panel);
   window.handleGeneratedFrameworkAction = (action) => {
     if (!window.generatedWebsiteFramework) return;
@@ -2037,11 +2095,15 @@ window.renderWebsiteFramework = (result, navigate = true) => {
         : action === "generate-step-definitions"
           ? "StepDefinitions/"
           : "";
+    const runner =
+      result.automation_tool === "Playwright" && action === "generate-step-definitions";
     const index = sourceFiles.findIndex((file) =>
-      prefix
-        ? file.path.startsWith(prefix) &&
-          file.path.endsWith(action === "view-feature" ? ".feature" : ".cs")
-        : file.path === "README.md",
+      runner
+        ? /^Reqnroll\/Website/.test(file.path)
+        : prefix
+          ? file.path.startsWith(prefix) &&
+            file.path.endsWith(action === "view-feature" ? ".feature" : ".cs")
+          : file.path === "README.md",
     );
     if (index >= 0) {
       picker.value = String(index);

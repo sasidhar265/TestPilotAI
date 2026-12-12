@@ -108,6 +108,7 @@ automation = [
   "templates/reqnroll/*.cs",
   "templates/framework/*",
   "templates/performance/*",
+  "templates/playwright/*",
   "templates/website_framework/**/*",
   "templates/website_framework/*",
 ]

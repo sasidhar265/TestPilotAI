@@ -2140,11 +2140,14 @@
         if (draft.savedBaReport) renderBaReport(draft.savedBaReport);
         if (draft.savedRequirementsReport)
           renderRequirementsValidation(draft.savedRequirementsReport);
-        if (draft.generatedFramework)
-          window.renderWebsiteFramework(draft.generatedFramework, false);
-        else if (draft.generatedSuitePack)
-          window.mapGeneratedSuitePack(draft.generatedSuitePack, false);
+        if (draft.generatedSuitePack) window.mapGeneratedSuitePack(draft.generatedSuitePack, false);
         else if (draft.stepDefinitionArtifact) renderStepDefinitions(draft.stepDefinitionArtifact);
+        if (draft.generatedFramework)
+          window.renderWebsiteFramework(
+            draft.generatedFramework,
+            false,
+            draft.generatedFramework.automation_tool === "Playwright",
+          );
         if (state.plan) renderPlan();
         for (const [id, html] of Object.entries(draft.feedback || {}))
           if ($(id)) $(id).innerHTML = html;

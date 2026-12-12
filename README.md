@@ -52,7 +52,16 @@ finance BRD or pass through stories/scenarios. No AI call is needed for these st
 checks. The response is identified by `workflow: "website-framework"`; `execution_status`
 is `not_run`. Existing test-generation responses retain their suite/validation shape.
 
-The direct route builds a .NET 10 Selenium/C#/ReqnRoll framework with concrete page
+For Playwright, open **Automation packs → Playwright website automation**, enter a public
+website URL, select C#, Java, TypeScript or JavaScript and choose **Generate Playwright pack**.
+Alternatively, ask “Generate a Playwright automation pack using TypeScript for https://example.com”.
+Review the detected scenarios, use **View runner** to inspect the tests, then download and
+extract the ZIP. Follow its README to install Chromium and run all tests or an individual suite.
+C# uses NUnit, Java uses JUnit 5, and TypeScript and JavaScript use Playwright Test.
+Each runner reads Input/CaseData.Json. Feature files are human-readable review copies.
+The app does not run the downloaded code during generation.
+
+The default Selenium route builds a .NET 10 Selenium/C#/ReqnRoll framework with concrete page
 objects in `Pages/`, `[FindsBy]` element properties initialised by the community
 DotNetSeleniumExtras.PageObjects.Core PageFactory, reusable components in `Pages/Components/`,
 assertions in Services,
@@ -63,7 +72,7 @@ named tests. NUnit fixture metadata provides real `TestCategory=Smoke`, `Sanity`
 Completed frameworks open automatically in **Automation packs**. That tab lists concrete
 page objects and all suite scenarios, previews the exact generated files as read-only text,
 and downloads the existing ZIP. Language and framework dropdowns are populated from the
-pack and disabled; website packs also lock Selenium, page-object design and target runtime.
+pack and disabled; website packs also lock the browser tool, page-object design and target runtime.
 These settings describe the artifact and cannot be amended independently of its files.
 Changing the source starts a fresh generation context. Pack results survive workspace
 navigation and tab-scoped/account-scoped draft recovery on reload, subject to browser storage.

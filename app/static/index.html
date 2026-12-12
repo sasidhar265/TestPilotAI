@@ -1813,6 +1813,35 @@
                 Build test scripts
               </button>
             </div>
+            <form id="playwright-pack" class="panel" data-automation-control>
+              <h3>Playwright website automation</h3>
+              <p>
+                Generate smoke, sanity and regression checks from up to five public pages. Use a
+                website you have permission to test.
+              </p>
+              <div class="tools">
+                <label
+                  >Public website URL
+                  <input
+                    id="playwright-url"
+                    type="url"
+                    required
+                    placeholder="https://example.com"
+                  />
+                </label>
+                <label
+                  >Playwright language
+                  <select id="playwright-language">
+                    <option>C#</option>
+                    <option>Java</option>
+                    <option>TypeScript</option>
+                    <option>JavaScript</option>
+                  </select>
+                </label>
+                <button class="primary" type="submit">Generate Playwright pack</button>
+              </div>
+              <p id="playwright-status" role="status"></p>
+            </form>
             <section id="generated-pack-configuration" hidden aria-label="Generated pack settings">
               <p>
                 These settings describe the generated pack and are locked. Start a new generation to
