@@ -23,7 +23,6 @@ from app.agents.multilanguage_agent import (
     MultiLanguageAgent,
     safe_files,
 )
-from app.agents.output_agent import OutputAgent
 from app.agents.runner import CopilotGenerationError
 from app.core.auth import GUEST_COOKIE, SESSION_COOKIE, valid_guest_session, valid_session
 from app.core.config import Settings, get_settings
@@ -33,13 +32,9 @@ from app.core.observability import (
     publish_lifecycle_event,
     request_id_context,
 )
-from app.repositories.memory import OrganizationalMemory
+from app.repositories import persistence
 from app.schemas.models import BusinessRule
-from app.services.accepted_outputs import AcceptedOutputService
-from app.services.automation_jobs import AutomationJobs
 from app.services.automation_reports import report_path
-from app.services.dashboard import DashboardStore
-from app.services.usage import UsageStore
 from app.services.workspace_policy import load_business_rules, save_business_rules, standards
 from automation.generators.automation_layout import validate_layout
 
@@ -79,17 +74,9 @@ async def read_standards() -> dict[str, str]:
 async def knowledge_sources(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
-    memory = OrganizationalMemory(
-        settings.organizational_memory_path,
-        enabled=settings.organizational_memory_enabled,
-        protection=settings.memory_protection,
-    )
-    outputs = OutputAgent(
-        settings.organizational_memory_path,
-        enabled=settings.organizational_memory_enabled,
-        protection=settings.memory_protection,
-    )
-    accepted = AcceptedOutputService(settings.accepted_output_directory).inventory()
+    memory = persistence.provider.memory(settings)
+    outputs = persistence.provider.outputs(memory)
+    accepted = persistence.provider.accepted(settings).inventory()
     by_id = {item["artifact_id"]: item for item in outputs.entries()}
     accepted_by_id: dict[str, dict[str, Any]] = {}
     for item in accepted:
@@ -113,21 +100,12 @@ async def knowledge_source_detail(
     identifier: str,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
-    memory = OrganizationalMemory(
-        settings.organizational_memory_path,
-        enabled=settings.organizational_memory_enabled,
-        protection=settings.memory_protection,
-    )
-    outputs = OutputAgent(
-        settings.organizational_memory_path,
-        enabled=settings.organizational_memory_enabled,
-        protection=settings.memory_protection,
-    )
+    memory = persistence.provider.memory(settings)
+    outputs = persistence.provider.outputs(memory)
     detail: dict[str, object] = {
         "suite": memory.entry(identifier) if source == "suites" else None,
         "output": (
-            AcceptedOutputService(settings.accepted_output_directory).entry(identifier)
-            or outputs.entry(identifier)
+            persistence.provider.accepted(settings).entry(identifier) or outputs.entry(identifier)
         )
         if source == "outputs"
         else None,
@@ -154,10 +132,14 @@ async def dashboard(
     if valid_guest_session(request.cookies.get(GUEST_COOKIE, ""), settings) and not valid_session(
         request.cookies.get(SESSION_COOKIE, ""), settings
     ):
-        return DashboardStore(settings.organizational_memory_path).snapshot("case_execution")
-    snapshot = DashboardStore(settings.organizational_memory_path).snapshot()
-    snapshot["active"].extend(await asyncio.to_thread(AutomationJobs(settings).dashboard))
-    usage = UsageStore(settings.organizational_memory_path)
+        return persistence.provider.dashboard(settings.organizational_memory_path).snapshot(
+            "case_execution"
+        )
+    snapshot = persistence.provider.dashboard(settings.organizational_memory_path).snapshot()
+    snapshot["active"].extend(
+        await asyncio.to_thread(persistence.provider.jobs(settings).dashboard)
+    )
+    usage = persistence.provider.usage(settings.organizational_memory_path)
     for record in snapshot["history"]:
         usage.generation(record)
     snapshot["usage"] = usage.snapshot(days)
@@ -168,8 +150,12 @@ async def dashboard(
 async def automation_history(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
-    snapshot = DashboardStore(settings.organizational_memory_path).snapshot("repository_checks")
-    snapshot["active"].extend(await asyncio.to_thread(AutomationJobs(settings).dashboard))
+    snapshot = persistence.provider.dashboard(settings.organizational_memory_path).snapshot(
+        "repository_checks"
+    )
+    snapshot["active"].extend(
+        await asyncio.to_thread(persistence.provider.jobs(settings).dashboard)
+    )
     snapshot["scope"] = "Last 200 repository BDD runs and active workspace checks."
     snapshot["timeout_seconds"] = settings.automation_timeout_seconds
     for item in snapshot["history"]:
@@ -213,7 +199,7 @@ async def bindings(
 async def pack(
     request: LanguageRequest, settings: Annotated[Settings, Depends(get_settings)]
 ) -> LanguageArtifact:
-    store = DashboardStore(settings.organizational_memory_path)
+    store = persistence.provider.dashboard(settings.organizational_memory_path)
     identifier = store.start("automation_pack")
     request_id = request_id_context.get()
     lifecycle_events.start(request_id)
@@ -287,7 +273,7 @@ def install_pack_files(artifact: LanguageArtifact, settings: Settings) -> list[s
             "Configure an existing in-repository ReqnRoll .csproj before generating C#."
         )
     try:
-        with AutomationJobs(settings).lock("project"):
+        with persistence.provider.jobs(settings).lock("project"):
             return _write_pack(artifact, project)
     except Timeout as exc:
         raise ValueError("Cannot install a pack while the automation project is in use.") from exc

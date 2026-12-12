@@ -187,3 +187,47 @@ configured automatic fallback can proceed to another provider; explicit Copilot
 requests retain their provider selection. If downloads are unavailable, point
 `COPILOT_CLI_PATH` at a compatible installed runtime. Restart the local server after
 updating application code or certificate settings.
+
+## Local persistence and future integration
+
+Leave `PERSISTENCE_ROOT` unset to keep the existing SQLite databases, protected memory
+and file locations. Preview the configured paths from the application working directory
+without opening databases or creating storage directories.
+
+```sh
+python -m app.utils.resilience storage-plan
+```
+
+To use a mounted local volume later, set the same absolute directory for the web
+process and worker, for example `PERSISTENCE_ROOT=/mnt/afq`. Relative user database,
+memory, accepted output and log paths resolve under it. Absolute overrides stay in
+place. Related databases and profile files follow their respective parent directories.
+Reports use `automation-reports` under the root. Shared business rules stay in the repository.
+The volume must support SQLite locking and local file locks. Keep the single-host worker model.
+
+Changing paths does not move data or search old reports. Before switching, stop writers,
+back up existing stores, copy and verify the data with restricted permissions, and check
+the plan again. Starting with an empty directory can create fresh databases. Retain the
+previous configuration and snapshot for rollback.
+
+For each ordinary SQLite file in the plan, use fresh destinations for a manual drill.
+
+```sh
+python -m app.utils.resilience backup /path/to/users.db /secure/users-bundle
+python -m app.utils.resilience restore /secure/users-bundle /isolated/users-drill
+```
+
+These commands cover one database per run. Coordinate snapshots across stores while
+writers are stopped. Back up protected memory as an opaque file, retain its encryption
+key separately and include the file directories in a protected backup. Verify a full
+restore in isolation. Scheduling, off-site retention and key custody remain operator tasks.
+
+### Adding a backend
+
+Implement the required methods in a subclass of `LocalPersistence` and register the
+instance as `provider` in `app/repositories/persistence.py`. Override only the stores
+being replaced. For managed users, implement `Accounts` and preserve case-insensitive
+uniqueness, password hashes and session revocation on account changes. Bootstrap
+authentication remains in the application. Update the inventory, readiness checks and
+`Recovery` implementation for the new backend. A remote database still needs a driver,
+schema migrations, data transfer and recovery tests before cutover.

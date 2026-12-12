@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.core.auth import SESSION_COOKIE, session_username
 from app.core.config import Settings, get_settings
 from app.core.model_policy import CODEX_MODEL, COPILOT_MODEL
+from app.repositories import persistence
 
 Stage = Literal[
     "business_analysis", "requirements", "stories", "scenarios", "test_cases", "automation"
@@ -297,7 +298,7 @@ class KnowledgeAgentStore:
 
 def active_contributors(settings: Settings, stage: str) -> list[dict[str, Any]]:
     documents = []
-    for item in KnowledgeAgentStore(settings.user_database_path).inventory():
+    for item in persistence.provider.knowledge(settings).inventory():
         published = item["published"]
         if not published:
             continue
@@ -359,7 +360,7 @@ def published_context(settings: Settings, stage: str) -> str:
 def published_fingerprint(settings: Settings) -> str:
     active = [
         {"id": item["id"], "published": item["published"]}
-        for item in KnowledgeAgentStore(settings.user_database_path).inventory()
+        for item in persistence.provider.knowledge(settings).inventory()
         if item["published"]
     ]
     return hashlib.sha256(json.dumps(active, sort_keys=True).encode()).hexdigest()
@@ -370,7 +371,7 @@ def actor(request: Request, settings: Settings) -> str:
 
 
 def store(settings: Settings) -> KnowledgeAgentStore:
-    return KnowledgeAgentStore(settings.user_database_path)
+    return persistence.provider.knowledge(settings)
 
 
 Config = Annotated[Settings, Depends(get_settings)]

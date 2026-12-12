@@ -9,7 +9,7 @@ from contextlib import suppress
 from filelock import Timeout
 
 from app.core.config import Settings, get_settings
-from app.services.automation_jobs import AutomationJobs
+from app.repositories import persistence
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ async def execute_one(settings: Settings) -> None:
     from app.core.observability import lifecycle_events, request_id_context
     from app.schemas.models import AutomationRunRequest
 
-    jobs = AutomationJobs(settings)
+    jobs = persistence.provider.jobs(settings)
     if not jobs.active():
         return
     try:
@@ -86,7 +86,7 @@ async def execute_one(settings: Settings) -> None:
 
 async def supervise(settings: Settings) -> None:
     """Start a fresh interpreter for each job, including queued work after a restart."""
-    jobs = AutomationJobs(settings)
+    jobs = persistence.provider.jobs(settings)
     while True:
         await asyncio.sleep(0.5)
         try:

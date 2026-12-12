@@ -17,9 +17,9 @@ from app.core.observability import (
     publish_lifecycle_event,
     request_id_context,
 )
+from app.repositories import persistence
 from app.schemas.models import AutomationRunReport, AutomationRunRequest
-from app.services.automation_jobs import AutomationJobs, BusyError
-from app.services.dashboard import DashboardStore
+from app.services.automation_jobs import BusyError
 
 router = APIRouter()
 
@@ -47,7 +47,7 @@ async def submit_run(
     settings: Config,
     background: bool = False,
 ) -> AutomationRunReport | JSONResponse:
-    jobs = AutomationJobs(settings)
+    jobs = persistence.provider.jobs(settings)
     owner = _owner(http, settings)
     try:
         identifier = await asyncio.to_thread(jobs.submit, owner, request.timeout_seconds)
@@ -82,7 +82,9 @@ async def _job(http: Request, settings: Settings, identifier: str, cancel: bool)
     owner = (
         None if principal_role(http, settings) in {"admin", "test_lead"} else _owner(http, settings)
     )
-    job = await asyncio.to_thread(AutomationJobs(settings).lookup, identifier, owner, cancel=cancel)
+    job = await asyncio.to_thread(
+        persistence.provider.jobs(settings).lookup, identifier, owner, cancel=cancel
+    )
     if not job:
         raise HTTPException(404, "Run unavailable")
     return job
@@ -124,7 +126,7 @@ async def run_configured_bdd(
         raise HTTPException(409, message)
     async with _automation_run_lock:
         try:
-            with AutomationJobs(settings).lock("project"):
+            with persistence.provider.jobs(settings).lock("project"):
                 return await _run_automation(request, settings, scope, job_id=job_id)
         except Timeout as exc:
             raise HTTPException(409, "Automation project is in use") from exc
@@ -138,7 +140,7 @@ async def _run_automation(
     job_id: str | None = None,
 ) -> AutomationRunReport:
     """Run only the repository-approved C# BDD automation project."""
-    dashboard = DashboardStore(settings.organizational_memory_path)
+    dashboard = persistence.provider.dashboard(settings.organizational_memory_path)
     run_id = dashboard.start(scope.replace("-", "_"), job_id=job_id)
     request_id = request_id_context.get()
     lifecycle_events.start(request_id)

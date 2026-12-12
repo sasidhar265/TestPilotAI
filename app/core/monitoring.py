@@ -1,8 +1,6 @@
 """Per-process HTTP telemetry with fixed label sets and no request data."""
 
-import sqlite3
 import time
-from contextlib import closing
 
 from prometheus_client import (
     CollectorRegistry,
@@ -15,6 +13,7 @@ from prometheus_client import (
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import Settings
+from app.repositories import persistence
 
 METRICS_PATH = "/api/operations/metrics"
 
@@ -86,23 +85,11 @@ class RuntimeMetrics:
             self.worker.set(int(worker_available(settings)))
         else:
             self.worker.set(-1)
-        path = settings.organizational_memory_path.with_name("automation-jobs.db").resolve()
         counts: dict[str, int] = {}
-        age = 0.0
         try:
-            if path.exists():
-                with closing(
-                    sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0.25)
-                ) as db:
-                    for status, count, created in db.execute(
-                        "SELECT status, count(*), min(CASE WHEN slot=1 THEN created END) "
-                        "FROM jobs GROUP BY status"
-                    ):
-                        counts[status] = count
-                        if created is not None:
-                            age = max(0, time.time() - created)
+            counts, age = persistence.provider.jobs(settings).statistics()
             self.queue_ok.set(1)
-        except (OSError, sqlite3.Error):
+        except OSError:
             self.queue_ok.set(0)
             age = float("nan")
         for status in ("queued", "running", "stopping", "cancelled", "passed", "failed", "error"):

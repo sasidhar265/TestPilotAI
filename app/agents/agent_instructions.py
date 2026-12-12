@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from app.repositories import persistence
+
 if TYPE_CHECKING:
     from app.core.config import Settings
 
@@ -142,9 +144,8 @@ def profile_knowledge_sources(
     directory = PROFILE_DIRECTORY / profile
     if not directory.is_dir():
         from app.core.config import get_settings
-        from app.services.domain_profiles import DomainProfileStore
 
-        custom = DomainProfileStore((settings or get_settings()).user_database_path).custom(profile)
+        custom = persistence.provider.profiles(settings or get_settings()).custom(profile)
         if custom:
             return [
                 {
@@ -186,9 +187,8 @@ def load_profile_instructions(
     directory = PROFILE_DIRECTORY / profile
     if not directory.is_dir():
         from app.core.config import get_settings
-        from app.services.domain_profiles import DomainProfileStore
 
-        custom = DomainProfileStore((settings or get_settings()).user_database_path).custom(profile)
+        custom = persistence.provider.profiles(settings or get_settings()).custom(profile)
         if custom:
             if agent_id and agent_id not in AGENT_FILES:
                 raise KeyError(f"Unknown Markdown agent: {agent_id}")

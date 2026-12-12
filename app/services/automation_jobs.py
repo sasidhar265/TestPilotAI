@@ -22,6 +22,27 @@ class AutomationJobs:
     def __init__(self, settings: Settings):
         self.path = settings.organizational_memory_path.with_name("automation-jobs.db")
 
+    def statistics(self) -> tuple[dict[str, int], float]:
+        """Read queue counts and active job age without initializing the database."""
+        path = self.path.resolve()
+        counts: dict[str, int] = {}
+        age = 0.0
+        try:
+            if path.exists():
+                with closing(
+                    sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0.25)
+                ) as db:
+                    for status, count, created in db.execute(
+                        "SELECT status, count(*), min(CASE WHEN slot=1 THEN created END) "
+                        "FROM jobs GROUP BY status"
+                    ):
+                        counts[status] = count
+                        if created is not None:
+                            age = max(0, time.time() - created)
+        except sqlite3.Error as exc:
+            raise OSError("Queue statistics unavailable") from exc
+        return counts, age
+
     def lock(self, name: str) -> FileLock:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         return FileLock(str(self.path.with_suffix(f".{name}.lock")), timeout=0, thread_local=False)

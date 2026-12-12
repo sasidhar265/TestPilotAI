@@ -13,6 +13,7 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.config import Settings, get_settings
+from app.repositories import persistence
 
 MAX_LOGO_BYTES = 500 * 1024
 # The data URL carries base64 text, which is larger than the uploaded image bytes.
@@ -104,7 +105,7 @@ class AppearanceStore:
 @router.get("/api/appearance")
 async def read_appearance(settings: Annotated[Settings, Depends(get_settings)]) -> Appearance:
     try:
-        return AppearanceStore(settings.user_database_path).read()
+        return persistence.provider.appearance(settings).read()
     except (sqlite3.Error, OSError, ValueError) as error:
         raise HTTPException(503, "Appearance settings could not be read") from error
 
@@ -114,6 +115,6 @@ async def save_appearance(
     appearance: Appearance, settings: Annotated[Settings, Depends(get_settings)]
 ) -> Appearance:
     try:
-        return AppearanceStore(settings.user_database_path).save(appearance)
+        return persistence.provider.appearance(settings).save(appearance)
     except (sqlite3.Error, OSError) as error:
         raise HTTPException(503, "Appearance settings could not be saved") from error

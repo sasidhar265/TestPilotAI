@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     api_auth_token: SecretStr = SecretStr("")
     app_username: str = "admin"
     app_display_name: str = ""
+    persistence_root: Path | None = None
     user_database_path: Path = Path(".agent-memory/users.db")
     app_password: SecretStr = SecretStr("")
     session_secret: SecretStr = SecretStr("")
@@ -225,6 +226,26 @@ class Settings(BaseSettings):
     @property
     def allowed_host_list(self) -> list[str]:
         return [host.strip() for host in self.allowed_hosts.split(",") if host.strip()]
+
+    @model_validator(mode="after")
+    def resolve_storage_paths(self) -> "Settings":
+        root = self.persistence_root
+        if root is None:
+            return self
+        if not root.is_absolute():
+            raise ValueError("PERSISTENCE_ROOT must be an absolute local directory")
+        for name in (
+            "user_database_path",
+            "organizational_memory_path",
+            "accepted_output_directory",
+            "log_file_path",
+        ):
+            path = getattr(self, name)
+            if path is not None and not path.is_absolute():
+                if ".." in path.parts:
+                    raise ValueError(f"{name} cannot traverse outside PERSISTENCE_ROOT")
+                setattr(self, name, root / path)
+        return self
 
     @model_validator(mode="after")
     def validate_deployment_safety(self) -> "Settings":
