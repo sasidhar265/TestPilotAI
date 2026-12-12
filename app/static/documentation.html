@@ -670,7 +670,9 @@
               <article class="card">
                 <h3>Execution and logs</h3>
                 <p>
-                  <code>POST /api/automation/run</code> runs repository BDD tests.
+                  <code>POST /api/automation/run?background=true</code> queues repository BDD
+                  checks. Poll <code>GET /api/automation/runs/{id}</code> for the result or use
+                  <code>POST /api/automation/runs/{id}/cancel</code> to stop a run.
                   <code>GET /api/automation/history</code> returns their history.
                   <code>GET /api/logs</code> returns recent entries or entries for a reference ID.
                 </p>

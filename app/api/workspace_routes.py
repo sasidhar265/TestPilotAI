@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
+from filelock import Timeout
 from pydantic import BaseModel, Field
 
 from app.agents.agent_instructions import profile_knowledge_sources
@@ -35,6 +36,7 @@ from app.core.observability import (
 from app.repositories.memory import OrganizationalMemory
 from app.schemas.models import BusinessRule
 from app.services.accepted_outputs import AcceptedOutputService
+from app.services.automation_jobs import AutomationJobs
 from app.services.automation_reports import report_path
 from app.services.dashboard import DashboardStore
 from app.services.usage import UsageStore
@@ -154,6 +156,7 @@ async def dashboard(
     ):
         return DashboardStore(settings.organizational_memory_path).snapshot("case_execution")
     snapshot = DashboardStore(settings.organizational_memory_path).snapshot()
+    snapshot["active"].extend(await asyncio.to_thread(AutomationJobs(settings).dashboard))
     usage = UsageStore(settings.organizational_memory_path)
     for record in snapshot["history"]:
         usage.generation(record)
@@ -166,6 +169,8 @@ async def automation_history(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
     snapshot = DashboardStore(settings.organizational_memory_path).snapshot("repository_checks")
+    snapshot["active"].extend(await asyncio.to_thread(AutomationJobs(settings).dashboard))
+    snapshot["scope"] = "Last 200 repository BDD runs and active workspace checks."
     snapshot["timeout_seconds"] = settings.automation_timeout_seconds
     for item in snapshot["history"]:
         details = item.get("details", {})
@@ -281,6 +286,14 @@ def install_pack_files(artifact: LanguageArtifact, settings: Settings) -> list[s
         raise ValueError(
             "Configure an existing in-repository ReqnRoll .csproj before generating C#."
         )
+    try:
+        with AutomationJobs(settings).lock("project"):
+            return _write_pack(artifact, project)
+    except Timeout as exc:
+        raise ValueError("Cannot install a pack while the automation project is in use.") from exc
+
+
+def _write_pack(artifact: LanguageArtifact, project: Path) -> list[str]:
     destination_root = project.parent
     manifests = [file for file in artifact.files if file.path.endswith(".csproj")]
     if len(manifests) > 1:

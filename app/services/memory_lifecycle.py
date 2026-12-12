@@ -3,10 +3,11 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, closing, suppress
+from contextlib import asynccontextmanager, closing
 
 from fastapi import FastAPI
 
+from app.automation_worker import supervise
 from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -33,10 +34,12 @@ async def memory_lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     # Refuse to serve an enabled but unreadable/legacy memory store.
     await asyncio.to_thread(purge_memory, settings)
-    task = asyncio.create_task(retention_worker(settings))
+    tasks = [asyncio.create_task(retention_worker(settings))]
+    if not settings.automation_external_worker:
+        tasks.append(asyncio.create_task(supervise(settings)))
     try:
         yield
     finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

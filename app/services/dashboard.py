@@ -20,8 +20,8 @@ class DashboardStore:
     def __init__(self, memory_path: Path) -> None:
         self.path = memory_path.with_name("dashboard.db")
 
-    def start(self, operation: str) -> str:
-        identifier = uuid4().hex
+    def start(self, operation: str, *, job_id: str | None = None) -> str:
+        identifier = job_id or uuid4().hex
         from app.core.observability import request_id_context
 
         _ACTIVE[identifier] = {

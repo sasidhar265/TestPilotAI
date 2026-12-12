@@ -825,12 +825,33 @@ Older runs without Allure results cannot be retroactively given a report.
 `POST /api/automation/run` accepts `{}` (legacy suite payloads remain accepted but do not select tests).
 `GET /api/automation/history` returns only repository BDD runs. Authenticated report downloads use
 `GET /api/automation/reports/{report_id}`. The existing `/api/dashboard` API remains available for
-other workspace clients. One BDD run may execute at a time per server process.
+other workspace clients.
+
+### Background repository checks
+
+The dashboard submits `POST /api/automation/run?background=true` with `{}`. The server returns
+HTTP 202 with a job ID and a `Location` header. Poll `GET /api/automation/runs/{id}` or use
+`POST /api/automation/runs/{id}/cancel` to stop work. These controls are available to the
+submitter, test leads and administrators. The original synchronous endpoint waits for the
+same worker. Closing the browser leaves the job running. Reopen Progress to see its status.
+
+The default supervisor starts a Python worker process on demand. For an independently
+supervised worker, set `AUTOMATION_EXTERNAL_WORKER=true` on the web service and run
+`python -m app.automation_worker` continuously from the same checkout with matching settings.
+Use one host with shared local storage for the database, project and reports. The managed
+worker inherits the server account and configuration. Process separation does not provide
+a sandbox for untrusted code. Production still runs only prebuilt smoke checks. Generated
+production suites require reviewed execution in isolated CI.
+
+The queue keeps up to 200 jobs in `automation-jobs.db` beside `ORGANIZATIONAL_MEMORY_PATH`.
+A second concurrent submission receives HTTP 409. A queued job expires after 60 seconds
+without a worker. A replacement worker marks interrupted jobs as errors without replaying them.
+Use persistent storage to survive container replacement. Monitor the external worker separately.
 
 History persists in `dashboard.db` beside `ORGANIZATIONAL_MEMORY_PATH`, retaining 200 BDD runs
 independently of other activity. The latest 200 new HTML reports are retained in `automation/frameworks/repository/TestResults/Reports/`
 (beside the configured automation project). Keep this directory on persistent storage.
-Existing downloads also resolve historical reports from `automation-reports/` beside the database. Active runs are process-local.
+Existing downloads also resolve historical reports from `automation-reports/` beside the database.
 Reports contain native scenario/step results and redacted text diagnostics; raw attachments are
 excluded. Access uses the workspace's existing authentication settings.
 
