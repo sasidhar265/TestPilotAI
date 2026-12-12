@@ -130,6 +130,7 @@ def failure_reason(settings: Settings, error: Exception) -> str:
         settings.openai_api_key_value,
         settings.gemini_api_key_value,
         settings.api_auth_token.get_secret_value(),
+        settings.metrics_token.get_secret_value(),
         settings.app_password.get_secret_value(),
         settings.session_secret.get_secret_value(),
         settings.jira_api_token,

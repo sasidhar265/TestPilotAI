@@ -110,22 +110,48 @@ jobs:
           docker run --rm "$image" python -m pip list --format=freeze --exclude quality-lifecycle-studio > runtime-requirements.txt
           python -m pip install 'pip-audit>=2.8,<3'
           pip-audit --no-deps --disable-pip -r runtime-requirements.txt
-      - name: Start container
-        run: >-
-          docker run --detach --name quality-lifecycle-studio-smoke
-          --env PORT=8000
-          --publish 127.0.0.1:8000:8000
-          quality-lifecycle-studio:${{ github.sha }}
-      - name: Verify container readiness
+      - name: Start production-mode container with disposable credentials
         run: |
-          for attempt in {1..20}; do
-            if curl --fail --silent http://127.0.0.1:8000/api/ready; then
-              exit 0
-            fi
-            sleep 1
+          for key in API_AUTH_TOKEN METRICS_TOKEN APP_PASSWORD SESSION_SECRET; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+            export "$key=$value"
           done
-          docker logs quality-lifecycle-studio-smoke
-          exit 1
+          docker run --detach --name quality-lifecycle-studio-smoke \
+            --env ENVIRONMENT=production --env PORT=8000 --env ALLOWED_HOSTS=127.0.0.1 \
+            --env APP_USERNAME=admin --env APP_PASSWORD --env SESSION_SECRET \
+            --env API_AUTH_TOKEN --env METRICS_TOKEN --env MAX_CONCURRENT_REQUESTS=10 \
+            --env QUALITY_LIFECYCLE_BASE_URL=http://127.0.0.1:8000 \
+            --publish 127.0.0.1:8000:8000 quality-lifecycle-studio:${{ github.sha }}
+      - name: Verify deployment and loopback performance
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 \
+            --max-time 5 http://127.0.0.1:8000/api/ready
+          python tools/validate_deployment.py --load
+      - name: Run prebuilt repository smoke scenarios
+        run: |
+          docker exec quality-lifecycle-studio-smoke sh -ec '
+            unset METRICS_TOKEN SESSION_SECRET
+            mkdir -p /tmp/smoke
+            echo "{\"allure\":{\"directory\":\"/tmp/smoke/allure-results\"}}" > /tmp/smoke/allure.json
+            export ALLURE_CONFIG=/tmp/smoke/allure.json
+            dotnet test automation/frameworks/repository/QualityLifecycle.Automation.csproj \
+              --no-build --no-restore --filter TestCategory=production-smoke \
+              --logger "trx;LogFileName=smoke.trx" --results-directory /tmp/smoke
+          '
+          docker cp quality-lifecycle-studio-smoke:/tmp/smoke/smoke.trx output/smoke.trx
+          python tools/verify_smoke_results.py output/smoke.trx
+      - name: Retain deployment measurements
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: deployment-${{ github.sha }}
+          path: output/deployment.json
+          retention-days: 14
+      - name: Show container diagnostics
+        if: failure()
+        run: docker logs --tail 80 quality-lifecycle-studio-smoke
       - name: Stop container
         if: always()
         run: docker rm --force quality-lifecycle-studio-smoke || true

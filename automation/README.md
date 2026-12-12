@@ -151,7 +151,7 @@ suite execution evidence.
 ## Production BDD checks
 
 The web runner executes the prebuilt project with `--no-build --no-restore --filter TestCategory=production-smoke`.
-This covers two UI, two API and two security scenarios. Its report carries the scope
+This covers two UI, four API and three security scenarios. Its report carries the scope
 `production-smoke`. The full suite includes account creation and profile edits and belongs
 in an isolated test environment.
 

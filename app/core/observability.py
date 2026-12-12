@@ -34,6 +34,7 @@ from app.core.auth import (
     valid_session,
 )
 from app.core.config import Settings
+from app.core.monitoring import METRICS_PATH
 
 request_id_context: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 logger = logging.getLogger(__name__)
@@ -391,6 +392,14 @@ class OrganizationHttpMiddleware:
     def _authorized(self, scope: Scope, headers: dict[bytes, bytes]) -> bool:
         expected = self.settings.api_auth_token_value
         path = str(scope.get("path", ""))
+        if path == METRICS_PATH:
+            secret = self.settings.metrics_token.get_secret_value()
+            scheme, _, value = headers.get(b"authorization", b"").partition(b" ")
+            return bool(
+                secret
+                and scheme.lower() == b"bearer"
+                and hmac.compare_digest(value, secret.encode())
+            )
         public_paths = {
             "/login",
             "/guest",

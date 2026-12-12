@@ -113,16 +113,27 @@ async def supervise(settings: Settings) -> None:
             await asyncio.sleep(5)
 
 
+async def publish_heartbeat(settings: Settings) -> None:
+    heartbeat = settings.organizational_memory_path.with_name("automation-worker.heartbeat")
+    heartbeat.parent.mkdir(parents=True, exist_ok=True)
+    while True:
+        await asyncio.to_thread(heartbeat.touch)
+        await asyncio.sleep(5)
+
+
 async def main() -> None:
     current = asyncio.current_task()
     if current and sys.platform != "win32":
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, current.cancel)
     settings = get_settings()
-    while True:
+    if "--once" in sys.argv:
         await execute_one(settings)
-        if "--once" in sys.argv:
-            return
-        await asyncio.sleep(0.5)
+        return
+    async with asyncio.TaskGroup() as group:
+        group.create_task(publish_heartbeat(settings))
+        while True:
+            await execute_one(settings)
+            await asyncio.sleep(0.5)
 
 
 if __name__ == "__main__":

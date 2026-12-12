@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     log_file_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
     log_file_backup_count: int = Field(default=5, ge=0, le=100)
     log_ui_capacity: int = Field(default=5000, ge=200, le=100000)
+    metrics_token: SecretStr = SecretStr("")
     api_auth_token: SecretStr = SecretStr("")
     app_username: str = "admin"
     app_display_name: str = ""
@@ -227,6 +228,17 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_deployment_safety(self) -> "Settings":
+        scrape = self.metrics_token.get_secret_value()
+        if scrape and (
+            len(scrape) < 32
+            or not scrape.isascii()
+            or not scrape.isprintable()
+            or " " in scrape
+            or scrape == self.api_auth_token_value
+        ):
+            raise ValueError(
+                "METRICS_TOKEN must be distinct and contain 32+ visible ASCII characters"
+            )
         if self.max_upload_bytes >= self.max_request_body_bytes:
             raise ValueError("MAX_UPLOAD_BYTES must be smaller than MAX_REQUEST_BODY_BYTES")
         minimum_coordinator_budget = self.copilot_timeout_seconds * 4

@@ -361,6 +361,13 @@ the service does not extend it. Open guest tabs return to sign-in at expiry. Rem
 variable and redeploy to end guest access early. A different deadline must include a timezone.
 Guest access is disabled when the variable is unset or no session secret is configured.
 
+## Monitoring and deployment checks
+
+See [operations](docs/operations.md#runtime-monitoring) for the dedicated metrics bearer,
+Prometheus alerts, production smoke checks and bounded loopback performance test.
+The container CI job runs these checks and verifies the prebuilt ReqnRoll results.
+A failed check blocks the CI job. Configure release promotion to require this job before rollout.
+
 ## Deploy on Render
 
 The repository includes a `render.yaml` Blueprint for deploying the Dockerized FastAPI webpage as
@@ -804,7 +811,7 @@ and [Behave regular expression matchers](https://behave.readthedocs.io/en/stable
 
 **Progress & execution** shows only runs of the existing repository BDD project,
 `automation/frameworks/repository/QualityLifecycle.Automation.csproj`. **Run BDD tests** works without generating a suite.
-In production this runs the six prebuilt `production-smoke` scenarios only. Review generated
+In production this runs the nine prebuilt `production-smoke` scenarios only. Review generated
 packs separately and run them through the isolated CI workflow.
 Python/C# unit tests, test generation, automation-pack creation, and manually entered case results
 are excluded from this view.

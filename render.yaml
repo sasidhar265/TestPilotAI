@@ -26,6 +26,8 @@ services:
         value: "45"
       - key: API_AUTH_TOKEN
         generateValue: true
+      - key: METRICS_TOKEN
+        generateValue: true
       - key: SESSION_SECRET
         generateValue: true
       - key: APP_USERNAME
