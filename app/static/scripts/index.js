@@ -1436,10 +1436,8 @@ $("cases").addEventListener("click", (e) => {
   if (button && suite)
     copyText(suite.test_cases[Number(button.dataset.index)].gherkin, "BDD scenario");
 });
-$("select-all").onclick = () =>
-  document.querySelectorAll(".jira-case").forEach((b) => (b.checked = true));
-$("select-none").onclick = () =>
-  document.querySelectorAll(".jira-case").forEach((b) => (b.checked = false));
+$("select-all").onclick = () => selectVisibleCases(true);
+$("select-none").onclick = () => selectVisibleCases(false);
 function selectedCaseIds() {
   return [...document.querySelectorAll(".jira-case:checked")].map(
     (b) => suite.test_cases[Number(b.dataset.index)].id,
@@ -1461,10 +1459,19 @@ $("accepted-by").addEventListener("input", (event) => {
   if (event.target.value.trim().length >= 2) setReviewerError(false);
 });
 $("accept-selected").onclick = async () => {
-  if (!suite || !validationReport) return alert("Generate and validate a suite first.");
+  if (approvalPending || activeGeneration || !suite || !validationReport?.passed) return;
+  const snapshot = suite;
   const selected = selectedCaseIds(),
     acceptedBy = $("accepted-by").value.trim();
-  if (!selected.length) return alert("Select at least one reviewed test case.");
+  if (!selected.length) return approvalFeedback("Select at least one reviewed test case.");
+  if ($("cases").querySelector(".case[hidden] .case-check:checked")) {
+    $("case-search").value = "";
+    $("case-filter").value = "selected";
+    syncCaseList();
+    approvalFeedback("All selected cases are now visible. Check them before approving.", true);
+    $("case-filter").focus();
+    return;
+  }
   if (acceptedBy.length < 2) {
     setReviewerError(true);
     $("accepted-by").focus();
@@ -1472,7 +1479,9 @@ $("accept-selected").onclick = async () => {
   }
   setReviewerError(false);
   const button = $("accept-selected");
-  button.disabled = true;
+  approvalPending = true;
+  approvalFeedback("");
+  syncReviewControls();
   button.textContent = "Approving…";
   try {
     const response = await api("/api/output/accept", {
@@ -1484,17 +1493,22 @@ $("accept-selected").onclick = async () => {
       workflow_context: window.workflowApprovalContext?.() || null,
     });
     const receipt = await response.json();
-    $("review-state").textContent = "Approved";
-    $("review-state").classList.add("accepted");
+    if (suite !== snapshot) return;
+    receipt.selected_case_ids.forEach((id) => approvedCaseIds.add(id));
+    const total = suite.test_cases.length;
+    const approved = suite.test_cases.filter((test) => approvedCaseIds.has(test.id)).length;
+    $("review-state").textContent =
+      approved === total ? "Approved" : `${approved} of ${total} approved`;
+    $("review-state").classList.toggle("accepted", approved === total);
     $("acceptance-receipt").classList.remove("hidden");
     $("acceptance-receipt").innerHTML =
-      `<strong>${receipt.selected_case_ids.length} cases approved</strong><span>Stored in ${esc(receipt.output_directory)}</span><ul>${receipt.artifacts.map((item) => `<li>${esc(item.filename)} · ${item.case_count} case${item.case_count === 1 ? "" : "s"}</li>`).join("")}</ul>`;
-    setWorkflowStage(4);
+      `<strong>${receipt.selected_case_ids.length} case${receipt.selected_case_ids.length === 1 ? "" : "s"} approved</strong><span>Stored in ${esc(receipt.output_directory)}</span><ul>${receipt.artifacts.map((item) => `<li>${esc(item.filename)} · ${item.case_count} case${item.case_count === 1 ? "" : "s"}</li>`).join("")}</ul>`;
+    if (approved === total) setWorkflowStage(4);
   } catch (err) {
-    alert(err.message);
+    if (suite === snapshot) approvalFeedback(err.message);
   } finally {
-    button.disabled = false;
-    button.textContent = "✓ Approve selected";
+    approvalPending = false;
+    syncReviewControls();
   }
 };
 function setJiraKeyError(show) {

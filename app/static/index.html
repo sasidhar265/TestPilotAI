@@ -28,11 +28,11 @@
     <link rel="stylesheet" href="/static/styles/project-dashboard.css?v=20261001-project" />
     <link rel="stylesheet" href="/static/styles/execution-logs.css?v=20260927-live-activity" />
     <link rel="stylesheet" href="/static/styles/page-alignment.css?v=20260923" />
-    <link rel="stylesheet" href="/static/styles/workflow-results.css?v=20260927" />
+    <link rel="stylesheet" href="/static/styles/workflow-results.css?v=20261212-review" />
     <link rel="stylesheet" href="/static/styles/copyright.css?v=20260923" />
     <link rel="stylesheet" href="/static/styles/guest.css?v=guest-solution-overview" />
     <link rel="stylesheet" href="/static/styles/finance-tools.css?v=20261009" />
-    <link rel="stylesheet" href="/static/styles/workflow-navigation.css?v=20261129-compact-tabs" />
+    <link rel="stylesheet" href="/static/styles/workflow-navigation.css?v=20261212-review" />
     <link rel="stylesheet" href="/static/styles/typography.css?v=20261009-type-scale" />
     <link
       rel="stylesheet"
@@ -758,6 +758,9 @@
                     ><input id="select-all-stories" type="checkbox" /> Select all stories</label
                   >
                   <span id="story-selection-count" aria-live="polite">0 selected</span>
+                  <button type="button" id="next-story-review" class="quiet-button" hidden>
+                    First pending story ↓
+                  </button>
                 </div>
                 <div class="suite-output-actions">
                   <div class="suite-approval" aria-label="Approve selected generated stories">
@@ -931,6 +934,7 @@
                 class="result-actions scenario-approval-toolbar"
                 aria-label="Approve scenarios and continue"
               >
+                <span id="scenario-review-progress" role="status"></span>
                 <div class="suite-approval" aria-label="Approve all generated scenarios">
                   <div class="reviewer-field">
                     <input
@@ -1546,12 +1550,32 @@
                 <h2 id="feature"></h2>
                 <div class="summary" id="summary"></div>
               </div>
-              <span class="review-badge" id="review-state">Review required</span>
+              <span class="review-badge" id="review-state" role="status">Review required</span>
             </div>
             <p class="case-hierarchy-help">
               Business scenarios group a journey or capability. Each test case checks one specific
               condition and expected outcome. Automation cases include their BDD steps.
             </p>
+            <div class="case-finder" role="search" aria-label="Find test cases">
+              <input
+                type="search"
+                id="case-search"
+                aria-label="Search test cases"
+                placeholder="Search ID, title or scenario"
+                aria-controls="cases"
+              />
+              <select id="case-filter" aria-label="Filter test cases" aria-controls="cases">
+                <option value="all">All cases</option>
+                <option value="selected">Selected</option>
+                <option value="unselected">Not selected</option>
+                <option value="draft">With review comments</option>
+                <option value="pending">Awaiting approval</option>
+              </select>
+              <button type="button" class="quiet-button" id="clear-case-filter" hidden>
+                Show all
+              </button>
+              <span id="case-selection-count" role="status"></span>
+            </div>
             <div class="result-actions">
               <div class="selection-actions">
                 <button id="select-all" class="quiet-button">Select all</button
@@ -1667,6 +1691,10 @@
             </div>
             <div class="acceptance-receipt hidden" id="acceptance-receipt" aria-live="polite"></div>
 
+            <p id="approval-feedback" role="alert" hidden></p>
+            <p id="case-no-match" hidden>
+              No matching test cases. Try another search or choose Show all.
+            </p>
             <div class="cases" id="cases"></div>
             <section
               class="step-definitions hidden"
@@ -2877,8 +2905,8 @@
     <script src="/static/scripts/theme.js?v=autofinancequality" defer></script>
     <script src="/static/scripts/help-chat.js?v=autofinancequality" defer></script>
     <script src="/static/scripts/auth.js?v=20261126-signout" defer></script>
-    <script src="/static/scripts/index.js?v=autofinancequality" defer></script>
-    <script src="/static/scripts/suite-review.js?v=20261013-popup-overview" defer></script>
+    <script src="/static/scripts/index.js?v=20261212-review" defer></script>
+    <script src="/static/scripts/suite-review.js?v=20261212-review" defer></script>
     <script
       src="/static/scripts/usage-dashboard.js?v=20261009-automation-alignment-20260919"
       defer
@@ -2891,7 +2919,7 @@
     <script src="/static/scripts/script-packs.js?v=20261013-performance-reporting" defer></script>
     <script src="/static/scripts/brd-pdf.js?v=20260922-readable-pdf" defer></script>
     <script src="/static/scripts/knowledge-markdown.js?v=20261013" defer></script>
-    <script src="/static/scripts/workflow.js?v=brd-report-findings" defer></script>
+    <script src="/static/scripts/workflow.js?v=20261212-review" defer></script>
     <script src="/static/scripts/test-completion.js?v=20261129" defer></script>
     <script src="/static/scripts/finance-explorer.js?v=20261129-requirements-shell" defer></script>
     <script

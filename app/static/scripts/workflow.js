@@ -68,6 +68,43 @@
       sync();
     }
   }
+  // Keep every permitted stage reachable when the tab strip overflows.
+  const strip = document.querySelector(".stage-tabs");
+  const picker = document.createElement("select");
+  picker.id = "stage-picker";
+  picker.setAttribute("aria-label", "Jump to workflow stage");
+  document.querySelector(".stage-navigation-heading").append(picker);
+  function syncStagePicker() {
+    const allowed = window.workflowStages.filter(
+      ({ id, view }) =>
+        !$("stage-tab-" + id).hasAttribute("data-role-hidden") &&
+        window.roleCanNavigate?.(window.workflowStageUrl(view)) !== false,
+    );
+    picker.replaceChildren(
+      ...allowed.map(
+        (stage, index) =>
+          new Option(
+            `${index + 1} of ${allowed.length} · ${window.workflowStageTitle(stage)}`,
+            stage.view,
+          ),
+      ),
+    );
+    picker.value = document.body.dataset.qualityView;
+    picker.hidden = allowed.length < 2 || strip.scrollWidth <= strip.clientWidth + 1;
+    if (!picker.hidden) {
+      const active = strip.querySelector('[aria-selected="true"]');
+      if (!active) return;
+      const bounds = strip.getBoundingClientRect();
+      const tab = active.getBoundingClientRect();
+      if (tab.left < bounds.left || tab.right > bounds.right)
+        strip.scrollLeft += tab.left - bounds.left;
+    }
+  }
+  picker.addEventListener("change", () => show(stages.get(picker.value)));
+  new ResizeObserver(syncStagePicker).observe(strip);
+  window.addEventListener("workspace-role-ready", syncStagePicker);
+  window.addEventListener("workspace-page-changed", syncStagePicker);
+  syncStagePicker();
   tabs.forEach((tab) => {
     tab.onclick = () => show(Number(tab.dataset.stage), false);
     tab.onkeydown = (event) => {
@@ -377,9 +414,15 @@
       ? "Stories are already created. Change the requirements to create new stories."
       : "Create stories from the current requirements";
     $("review-stories").disabled = state.busy || !allStoriesAccepted();
-    $("story-review-progress").textContent = state.stories
-      ? `${state.acceptedStories.size} of ${state.stories.stories.length} stories accepted. Select stories and accept them together, or accept individually.`
-      : "Select and accept stories to continue.";
+    $("next-story-review").hidden = !state.stories || allStoriesAccepted();
+    $("next-story-review").disabled = state.busy;
+    $("story-review-progress").textContent = state.dirtyStories.size
+      ? "Update or discard unsaved story edits before continuing."
+      : allStoriesAccepted()
+        ? "All stories accepted."
+        : state.stories
+          ? `${state.acceptedStories.size} of ${state.stories.stories.length} stories accepted. Review the remaining stories individually or approve a selection.`
+          : "Select and accept stories to continue.";
     document.querySelectorAll("[data-story-index]").forEach((card) => {
       const story = state.stories.stories[Number(card.dataset.storyIndex)];
       const accepted = state.acceptedStories.has(story.id);
@@ -388,10 +431,10 @@
       if (dirty) card.querySelector(".story-check").checked = false;
       card.querySelector(".story-accept").disabled = state.busy || accepted || dirty;
       card.querySelector(".story-accept").textContent = accepted ? "Accepted" : "Accept story";
-      card.querySelector(".story-review-state").textContent = accepted
-        ? "Accepted"
-        : dirty
-          ? "Unsaved edits"
+      card.querySelector(".story-review-state").textContent = dirty
+        ? "Unsaved edits"
+        : accepted
+          ? "Accepted"
           : "Review required";
       card
         .querySelectorAll("textarea, .story-save, .story-cancel-edit, .story-open-edit")
@@ -444,7 +487,16 @@
       ? "Scenarios created ✓"
       : "Create scenarios →";
     $("review-scenarios").disabled = state.busy || !allScenariosAccepted();
-    $("accept-scenarios").disabled = state.busy || !state.scenarios || allScenariosAccepted();
+    $("accept-scenarios").disabled =
+      state.busy ||
+      !state.scenarios ||
+      Boolean(state.dirtyScenarios.size) ||
+      allScenariosAccepted();
+    $("scenario-review-progress").textContent = state.dirtyScenarios.size
+      ? "Update or discard unsaved scenario edits before approval."
+      : state.scenarios
+        ? `${state.acceptedScenarios.size} of ${state.scenarios.scenarios.length} scenarios approved`
+        : "";
     $("scenarios-accepted-by").disabled = state.busy;
     $("scenario-cards")
       .querySelectorAll("[data-scenario-index]")
@@ -1446,6 +1498,16 @@
     $("story-reviewer-error").classList.toggle("hidden", !show);
   }
   $("stories-accepted-by").addEventListener("input", () => storyReviewerError(false));
+  $("next-story-review").onclick = () => {
+    const index = state.stories.stories.findIndex(
+      ({ id }) => state.dirtyStories.has(id) || !state.acceptedStories.has(id),
+    );
+    const card = document.querySelector(`[data-story-index="${index}"]`);
+    if (!card) return;
+    card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: "start" });
+  };
   $("select-all-stories").addEventListener("change", (event) => {
     document.querySelectorAll(".story-check:not(:disabled)").forEach((checkbox) => {
       checkbox.checked = event.target.checked;
@@ -1470,7 +1532,7 @@
     sync();
     status(
       allStoriesAccepted()
-        ? `All stories accepted by reviewers. Continue to scenarios.`
+        ? `All stories accepted by reviewers.`
         : "Selected stories accepted. Review the remaining stories.",
     );
   }
@@ -1599,7 +1661,7 @@
   }
   $("scenarios-accepted-by").addEventListener("input", () => scenarioReviewerError(false));
   $("accept-scenarios").onclick = () => {
-    if (state.busy || !state.scenarios) return;
+    if (state.busy || !state.scenarios || state.dirtyScenarios.size) return;
     const reviewer = $("scenarios-accepted-by").value.trim();
     if (reviewer.length < 2 || reviewer.length > 100) {
       scenarioReviewerError(true);
@@ -1943,9 +2005,9 @@
           busy: false,
           acceptedStories: [...state.acceptedStories],
           jiraStories: [...state.jiraStories],
-          dirtyStories: [...state.dirtyStories],
+          dirtyStories: undefined,
           acceptedScenarios: [...state.acceptedScenarios],
-          dirtyScenarios: [...state.dirtyScenarios],
+          dirtyScenarios: undefined,
         },
         suite,
         validationReport,
@@ -1958,9 +2020,23 @@
         websiteSource,
         generatedFramework: window.generatedWebsiteFramework,
         generatedSuitePack: window.generatedSuitePack,
-        caseSelections: [...document.querySelectorAll("#cases .case-check")].map(
-          (control) => control.checked,
-        ),
+        caseReviews: suite ? captureCaseReviews() : [],
+        reviewEdits: [
+          ...workspace.querySelectorAll("[data-story-index], [data-scenario-index]"),
+        ].flatMap((card) => {
+          const story = card.hasAttribute("data-story-index");
+          const item = story
+            ? state.stories.stories[card.dataset.storyIndex]
+            : state.scenarios.scenarios[card.dataset.scenarioIndex];
+          if (!(story ? state.dirtyStories : state.dirtyScenarios).has(item.id)) return [];
+          const fields = Object.fromEntries(
+            [...card.querySelectorAll("[data-field]")].map((field) => [
+              field.dataset.field,
+              field.value,
+            ]),
+          );
+          return [{ story, id: item.id, fields }];
+        }),
         feedback: Object.fromEntries(
           ["stage-execution-results"].map((id) => [id, $(id).innerHTML]),
         ),
@@ -2029,12 +2105,18 @@
         restoreReadiness();
         for (const name of ["acceptedStories", "jiraStories", "acceptedScenarios"])
           state[name] = new Map(draft.state[name]);
-        for (const name of ["dirtyStories", "dirtyScenarios"])
-          state[name] = new Set(draft.state[name]);
-        document.querySelectorAll("#cases .case-check").forEach((control, index) => {
-          if (draft.caseSelections?.[index] !== undefined)
-            control.checked = draft.caseSelections[index];
-        });
+        // Restore a dirty flag only when the corresponding editor values are available.
+        state.dirtyStories = new Set();
+        state.dirtyScenarios = new Set();
+        if (suite && draft.caseReviews) restoreCaseReviews(draft.caseReviews);
+        else if (draft.caseSelections) {
+          // Older drafts stored these in grouped display order.
+          groupRenderedCases();
+          document.querySelectorAll("#cases .case-check").forEach((control, index) => {
+            if (draft.caseSelections[index] !== undefined)
+              control.checked = draft.caseSelections[index];
+          });
+        }
         validationReport = draft.validationReport;
         reviewSourceRequest = draft.reviewSourceRequest;
         executionSummary = draft.executionSummary;
@@ -2042,6 +2124,19 @@
         websiteSource = draft.websiteSource || null;
         if (state.stories) renderStories();
         if (state.scenarios) renderScenarios();
+        for (const { story, id, fields } of draft.reviewEdits || []) {
+          const items = story ? state.stories?.stories : state.scenarios?.scenarios;
+          const index = items?.findIndex((item) => item.id === id);
+          const card = workspace.querySelector(
+            `[data-${story ? "story" : "scenario"}-index="${index}"]`,
+          );
+          if (!card) continue;
+          for (const field of card.querySelectorAll("[data-field]")) {
+            if (typeof fields[field.dataset.field] === "string")
+              field.value = fields[field.dataset.field];
+          }
+          (story ? state.dirtyStories : state.dirtyScenarios).add(id);
+        }
         if (draft.savedBaReport) renderBaReport(draft.savedBaReport);
         if (draft.savedRequirementsReport)
           renderRequirementsValidation(draft.savedRequirementsReport);

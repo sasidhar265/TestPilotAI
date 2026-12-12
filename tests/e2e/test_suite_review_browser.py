@@ -51,6 +51,14 @@ def test_review_regeneration_preserves_source_and_handles_failure_and_cancel(mod
             }
         ],
     }
+    suite["test_cases"].append(
+        {
+            **suite["test_cases"][0],
+            "id": "TC-002",
+            "title": "Account locked",
+            "scenario_group": "Lockout",
+        }
+    )
     validation = {"passed": True, "score": 100}
     reviews, generations, pending, errors = [], [], [], []
 
@@ -66,10 +74,19 @@ def test_review_regeneration_preserves_source_and_handles_failure_and_cancel(mod
 
             route.fulfill(
                 json={
+                    "username": "reviewer",
                     "display_name": "Reviewer",
                     "role": "test_lead",
                     "is_admin": False,
                     "capabilities": capabilities("test_lead"),
+                }
+            )
+        elif path == "/api/output/accept":
+            route.fulfill(
+                json={
+                    "selected_case_ids": route.request.post_data_json["selected_case_ids"],
+                    "output_directory": "review",
+                    "artifacts": [],
                 }
             )
         elif path == "/api/reviews":
@@ -106,7 +123,31 @@ def test_review_regeneration_preserves_source_and_handles_failure_and_cancel(mod
         }""",
             {"source": source, "suite": suite, "validation": validation},
         )
+        picker = page.locator("#stage-picker")
+        playwright.expect(picker).to_be_visible()
+        picker.select_option("stories")
+        page.go_back()
+        playwright.expect(picker).to_have_value("test-cases")
         page.locator("#stage-tab-4").click()
+        page.locator("#case-search").fill("lockout")
+        playwright.expect(page.locator("#case-selection-count")).to_contain_text("1 of 2 shown")
+        page.locator("#accept-selected").click()
+        playwright.expect(page.locator("#case-filter")).to_have_value("selected")
+        playwright.expect(page.locator("#cases .case:visible")).to_have_count(2)
+        page.locator("#case-search").fill("lockout")
+        page.locator("#select-none").click()
+        page.locator("#case-search").fill("no match")
+        playwright.expect(page.locator("#case-no-match")).to_be_visible()
+        page.locator("#clear-case-filter").click()
+        playwright.expect(page.locator("#case-selection-count")).to_contain_text("1 selected")
+        page.locator("#accepted-by").fill("Reviewer")
+        page.locator("#accept-selected").click()
+        playwright.expect(page.locator("#review-state")).to_have_text("1 of 2 approved")
+        page.locator("#case-filter").select_option("pending")
+        playwright.expect(page.locator("#cases .case:visible")).to_have_count(1)
+        page.get_by_role("button", name="Review TC-002", exact=True).click()
+        page.locator("#case-review-comments-1").fill("Keep this draft")
+        page.locator("#clear-case-filter").click()
         playwright.expect(page.locator("#case-review-panel-0")).to_be_hidden()
         page.get_by_role("button", name="Review TC-001", exact=True).click()
         playwright.expect(page.locator("#case-review-panel-0")).to_be_visible()
@@ -135,11 +176,16 @@ def test_review_regeneration_preserves_source_and_handles_failure_and_cancel(mod
         assert page.evaluate("suite.test_cases[0].title") == "Valid login"
         page.wait_for_function("activeGeneration === null")
         assert page.evaluate("generationOperation.status") == "Failed"
+        playwright.expect(page.locator("#case-review-panel-0 .save-case-review")).to_have_text(
+            "Retry regeneration"
+        )
         page.locator("#case-review-panel-0 .save-case-review").click()
         playwright.expect(page.locator("#case-review-panel-0 .save-case-review")).to_have_text(
             "Regenerating…"
         )
         page.wait_for_timeout(100)
+        assert len(reviews) == 1
+        assert len(generations) == 2
         suite["test_cases"][0]["title"] = "Invalid password is rejected"
         pending.pop().fulfill(
             json={"suite": suite, "validation": validation, "source_request": source}
@@ -149,6 +195,8 @@ def test_review_regeneration_preserves_source_and_handles_failure_and_cancel(mod
         )
         playwright.expect(page.locator("#review-state")).to_have_text("Review required")
         playwright.expect(page.locator("#case-review-comments-0")).to_have_value("")
+        playwright.expect(page.locator("#case-review-comments-1")).to_have_value("Keep this draft")
+        playwright.expect(page.locator(".case-check").nth(1)).not_to_be_checked()
         assert page.evaluate("stepDefinitionArtifact === null")
         page.wait_for_function("activeGeneration === null")
         assert page.evaluate("generationOperation.status") == "Completed"
@@ -161,6 +209,9 @@ def test_review_regeneration_preserves_source_and_handles_failure_and_cancel(mod
         playwright.expect(page.locator("#cancel-generation-overlay")).to_be_hidden()
         page.evaluate("hideGenerationOverlay()")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.reload()
+        playwright.expect(page.locator("#case-review-comments-1")).to_have_value("Keep this draft")
+        playwright.expect(page.locator(".case-check").nth(1)).not_to_be_checked()
         page.locator("#case-review-comments-0").fill("Also add the locked account condition")
         page.locator("#case-review-panel-0 .save-case-review").click()
         playwright.expect(page.locator("#case-review-panel-0 .save-case-review")).to_have_text(

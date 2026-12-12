@@ -1097,7 +1097,7 @@ for retention, migration of existing plaintext stores, backups and deletion.
 
 Workspace navigation groups related tools under expandable parents. Knowledge contains [Saved knowledge](http://127.0.0.1:8000/knowledge) and [Knowledge graph](http://127.0.0.1:8000/knowledge?view=graph). Auto finance contains [Domain pack](http://127.0.0.1:8000/knowledge?view=domain) and [Calculation validators](http://127.0.0.1:8000/knowledge?view=calculations). Each child opens a focused view with its own heading, URL and active navigation state.
 
-Quality workspace has focused Requirements (`/`), Stories (`/?view=stories`), Scenarios (`/?view=scenarios`), Test cases (`/?view=test-cases`) and Automation packs (`/?view=automation`) views. Switching these views, including browser back/forward, retains the current in-memory drafts, approvals and suite. The Execution view (`/?view=execution`) shows the active suite execution plan and results. Progress & execution (`/progress`) contains Execution intelligence and execution history; the product explorer lives under Auto finance → Products (`/products`), and application usage has its own Usage page (`/usage`). Reloading the application does not persist in-memory drafts.
+Quality workspace has focused Requirements (`/`), Stories (`/?view=stories`), Scenarios (`/?view=scenarios`), Test cases (`/?view=test-cases`) and Automation packs (`/?view=automation`) views. Switching these views, including browser back/forward, retains the current in-memory drafts, approvals and suite. The Execution view (`/?view=execution`) shows the active suite execution plan and results. Progress & execution (`/progress`) contains Execution intelligence and execution history; the product explorer lives under Auto finance → Products (`/products`), and application usage has its own Usage page (`/usage`). Signed-in users can recover drafts in the same browser tab when session storage is available. Drafts are scoped to the account and domain. Unsaved story and scenario edits, test case review comments and selections are included. Reloading does not restore test case approval badges. Use saved artifacts for approval evidence.
 
 BRD validation sits between Requirements and Stories. After attaching a document in Requirements, choose an AI provider and the workflow you want. To evaluate the document, select Review BRD in Requirements after attaching it, or open BRD validation and select Review BRD there. For admins, Run task also starts BRD review when a document is attached. Text and Jira sources can also be reviewed from BRD validation. The review uses the source supplied in Requirements. The review shows a summary, eight review areas, prioritized findings, owner questions and knowledge provenance. It uses approved baseline sources and domain rules, with reference-only catalogue context and exact quotation checks. Missing approved knowledge downgrades readiness; review does not grant business approval or assert regulatory compliance. Use BRD validation to run the approved-source alignment check, review findings and download a proposed BRD when an uploaded document is blocked. Reports are hidden when their source changes.
 
@@ -1154,10 +1154,14 @@ When authentication is explicitly disabled for local development, the local work
 
 Business analyst accounts land on **Requirements** after sign-in and when returning Home. BRD review and story generation share the same requirement source. The former BA Agent URL redirects to Requirements; role permissions continue to hide testing operations from BA accounts.
 
-The same workflow navigation is shown across all signed-in application pages, including BA review,
-Knowledge, runtime logs, documentation and Manage users. Supporting-page links open the corresponding
-workspace stage; workspace tabs retain current drafts and progress during view switches. The bar
-shows only the stages permitted by the account role and scrolls horizontally on smaller screens.
+The workspace shows the stages permitted by the account role. When the tabs overflow,
+use **Jump to workflow stage** beside Workflow, or use the arrow keys, Home and End on a tab.
+The sidebar connects the workspace to supporting pages.
+
+Use **First pending story** to return to the first story requiring review. Update or discard
+unfinished edits before approving scenarios. In Test cases, search by ID, title or scenario
+and filter by selection, comments or pending approval. Bulk selection applies to visible cases.
+If a filter hides selected cases, **Review all selected** reveals them before approval.
 
 ## Workspace appearance settings
 

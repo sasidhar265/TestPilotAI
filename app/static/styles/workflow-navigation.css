@@ -140,3 +140,30 @@ body[data-access-pending] [data-workflow-step] {
 .workflow-shortcuts > .workflow-navigation {
   margin: 0;
 }
+
+.workflow-navigation .stage-navigation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#stage-picker {
+  appearance: auto;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+#stage-picker[hidden] {
+  display: none;
+}
+body[data-access-pending] #stage-picker {
+  visibility: hidden;
+}
